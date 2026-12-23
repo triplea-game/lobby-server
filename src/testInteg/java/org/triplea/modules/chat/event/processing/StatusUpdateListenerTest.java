@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.triplea.domain.data.UserName;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatParticipant;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.PlayerStatusUpdateReceivedMessage;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.PlayerStatusUpdateSentMessage;
@@ -45,8 +46,8 @@ class StatusUpdateListenerTest {
   }
 
   @Test
-  @DisplayName("If a player is in the chatter session, then we do relay their message")
-  void ifPlayerSessionDoesExistThenRelayTheirMessage() {
+  @DisplayName("If a player is in the chatter session, then we do store and relay their status")
+  void ifPlayerSessionDoesExistThenStoreAndRelayTheirStatus() {
     when(messageContext.getSenderSession()).thenReturn(session);
     when(messageContext.getMessage()).thenReturn(new PlayerStatusUpdateSentMessage("status"));
     givenChatterSession(
@@ -55,6 +56,7 @@ class StatusUpdateListenerTest {
 
     statusUpdateListener.accept(messageContext);
 
+    verify(chatters).updateStatus(UserName.of("user-name"), "status");
     verify(messageContext).broadcastMessage(messageCaptor.capture());
     verifyMessageContents(messageCaptor.getValue());
   }

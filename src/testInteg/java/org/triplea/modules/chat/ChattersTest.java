@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -109,6 +110,51 @@ class ChattersTest {
       assertThat(chatters.isPlayerConnected(UserName.of(CHAT_PARTICIPANT.getUserName())), is(true));
       assertThat(
           chatters.isPlayerConnected(UserName.of(CHAT_PARTICIPANT_2.getUserName())), is(false));
+    }
+  }
+
+  @Nested
+  class PlayerStatus {
+    @Test
+    void updateStatusAppliesToEverySessionOfThePlayer() {
+      connect(session, "9", "registered-player");
+      connect(session2, "10", "registered-player");
+
+      chatters.updateStatus(UserName.of("registered-player"), "AFK");
+
+      assertThat(
+          chatters.getChatters().stream().map(ChatParticipant::getStatus).toList(),
+          is(List.of("AFK", "AFK")));
+    }
+
+    @Test
+    void updateStatusLeavesOtherPlayersAlone() {
+      final ChatParticipant other = connect(session, "9", "other-player");
+      connect(session2, "10", "player");
+
+      chatters.updateStatus(UserName.of("player"), "AFK");
+
+      assertThat(other.getStatus(), is(""));
+    }
+
+    @Test
+    void secondSessionStartsWithTheStatusThePlayerAlreadyHas() {
+      connect(session, "9", "registered-player");
+      chatters.updateStatus(UserName.of("registered-player"), "AFK");
+
+      final ChatParticipant second = connect(session2, "10", "registered-player");
+
+      assertThat(second.getStatus(), is("AFK"));
+    }
+
+    private ChatParticipant connect(
+        final WebSocketSession session, final String sessionId, final String userName) {
+      when(session.getId()).thenReturn(sessionId);
+      final ChatParticipant participant =
+          ChatParticipant.builder().userName(userName).playerChatId("chat-" + sessionId).build();
+      chatters.connectPlayer(
+          ChatterSession.builder().session(session).chatParticipant(participant).build());
+      return participant;
     }
   }
 

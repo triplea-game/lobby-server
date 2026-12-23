@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -46,8 +47,28 @@ public class Chatters {
         .findAny();
   }
 
+  /** Adds a session; a player who is already connected keeps the status they have set. */
   public void connectPlayer(final ChatterSession chatterSession) {
+    final ChatParticipant newParticipant = chatterSession.getChatParticipant();
+    participantsByName(UserName.of(newParticipant.getUserName()))
+        .findAny()
+        .map(ChatParticipant::getStatus)
+        .ifPresent(newParticipant::setStatus);
     participants.put(chatterSession.getSession().getId(), chatterSession);
+  }
+
+  /**
+   * Stores the status on every session of the player. Clients show one entry per name, so sessions
+   * with different statuses would make it a matter of chance which one is shown.
+   */
+  public void updateStatus(final UserName userName, final String status) {
+    participantsByName(userName).forEach(participant -> participant.setStatus(status));
+  }
+
+  private Stream<ChatParticipant> participantsByName(final UserName userName) {
+    return participants.values().stream()
+        .map(ChatterSession::getChatParticipant)
+        .filter(participant -> participant.getUserName().equals(userName.getValue()));
   }
 
   public Collection<ChatParticipant> getChatters() {
