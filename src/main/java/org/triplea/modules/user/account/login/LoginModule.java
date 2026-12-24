@@ -1,8 +1,11 @@
 package org.triplea.modules.user.account.login;
 
 import com.google.common.base.Strings;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -10,6 +13,7 @@ import java.util.function.Supplier;
 import javax.annotation.Nonnull;
 import lombok.Builder;
 import org.jdbi.v3.core.Jdbi;
+import org.triplea.db.dao.access.log.AccessLogDao;
 import org.triplea.db.dao.user.UserJdbiDao;
 import org.triplea.db.dao.user.role.UserRole;
 import org.triplea.domain.data.ApiKey;
@@ -33,6 +37,10 @@ public class LoginModule {
   @Nonnull private final UserJdbiDao userJdbiDao;
   @Nonnull private final Function<String, Optional<String>> nameValidation;
   @Nonnull private final Supplier<String> lobbyLoginMessageDao;
+  @Nonnull private final LoginThrottle loginThrottle;
+
+  /** Tests whether a username has logged in to its registered account from an IP before. */
+  @Nonnull private final BiPredicate<String, String> isKnownIp;
 
   public static LoginModule build(final Jdbi jdbi, final Chatters chatters) {
     return LoginModule.builder()
@@ -44,6 +52,8 @@ public class LoginModule {
         .registeredLogin(PasswordCheck.build(jdbi))
         .nameValidation(NameValidation.build(jdbi))
         .lobbyLoginMessageDao(LobbyLoginMessageDao.build(jdbi))
+        .loginThrottle(new LoginThrottle())
+        .isKnownIp(new AccessLogDao(jdbi)::hasRegisteredLoginFrom)
         .build();
   }
 
@@ -67,16 +77,27 @@ public class LoginModule {
 
     final boolean hasPassword = !Strings.nullToEmpty(loginRequest.getPassword()).isEmpty();
 
+    // Known IPs skip the wait so that someone guessing at an account can't lock its owner out.
+    final Optional<Duration> throttleWait =
+        hasPassword
+            ? loginThrottle
+                .startAttempt(loginRequest.getName(), Instant.now())
+                .filter(wait -> !isKnownIp.test(loginRequest.getName(), ip))
+            : Optional.empty();
+
     // successful login case
-    if (hasPassword && registeredLogin.test(loginRequest)) {
+    if (hasPassword && throttleWait.isEmpty() && registeredLogin.test(loginRequest)) {
+      loginThrottle.reset(loginRequest.getName());
       final ApiKey apiKey = recordLoginAndGenerateApiKey(loginRequest, playerSystemId, newId(), ip);
       return LobbyLoginResponse.builder()
           .apiKey(apiKey.getValue())
           .moderator(isModerator(loginRequest.getName()))
           .lobbyMessage(lobbyLoginMessageDao.get())
           .build();
-      // successful login using a temp password
+      // Successful login using a temp password. Never throttled: these are too random to guess, and
+      // are the way in for an owner on a new IP while their account is under attack.
     } else if (hasPassword && tempPasswordLogin.test(loginRequest)) {
+      loginThrottle.reset(loginRequest.getName());
       final ApiKey apiKey = recordLoginAndGenerateApiKey(loginRequest, playerSystemId, newId(), ip);
       return LobbyLoginResponse.builder()
           .apiKey(apiKey.getValue())
@@ -84,6 +105,8 @@ public class LoginModule {
           .moderator(isModerator(loginRequest.getName()))
           .lobbyMessage(lobbyLoginMessageDao.get())
           .build();
+    } else if (throttleWait.isPresent()) {
+      return LobbyLoginResponse.builder().failReason(throttledMessage(throttleWait.get())).build();
       // bad password
     } else if (hasPassword) {
       return LobbyLoginResponse.builder()
@@ -104,6 +127,13 @@ public class LoginModule {
             .build();
       }
     }
+  }
+
+  private static String throttledMessage(final Duration wait) {
+    final long minutes = wait.plusSeconds(59).toMinutes();
+    return String.format(
+        "Too many login attempts for this account. Try again in %d %s, or reset your password.",
+        minutes, minutes == 1 ? "minute" : "minutes");
   }
 
   public static String newId() {

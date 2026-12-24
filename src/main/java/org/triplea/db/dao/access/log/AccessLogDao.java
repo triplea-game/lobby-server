@@ -45,6 +45,26 @@ public class AccessLogDao {
                 .list());
   }
 
+  /** Ignores anonymous logins, which may have used the name before it was registered. */
+  public boolean hasRegisteredLoginFrom(String username, String ip) {
+    return jdbi.withHandle(
+        handle ->
+            handle
+                .createQuery(
+                    """
+                    select exists(
+                      select 1
+                      from access_log
+                      where username = :username
+                        and ip = :ip::inet
+                        and lobby_user_id is not null)
+                    """)
+                .bind("username", username)
+                .bind("ip", ip)
+                .mapTo(Boolean.class)
+                .one());
+  }
+
   public int insertUserAccessRecord(String username, String ip, String systemId) {
 
     return jdbi.withHandle(

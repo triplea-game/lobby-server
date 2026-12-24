@@ -120,4 +120,22 @@ class AccessLogDaoTest {
     accessLogDao.insertUserAccessRecord("anonymous", "127.0.0.50", "anonymous-system-id");
     accessLogDao.insertUserAccessRecord("registered_user", "127.0.0.20", "registered-system-id");
   }
+
+  @Test
+  @DataSet(value = ACCESS_LOG_TABLES, useSequenceFiltering = false)
+  void registeredLoginFromSameIpIsFound() {
+    assertThat(accessLogDao.hasRegisteredLoginFrom("first", "127.0.0.1"), is(true));
+  }
+
+  @Test
+  @DataSet(value = ACCESS_LOG_TABLES, useSequenceFiltering = false)
+  void registeredLoginFromAnotherIpIsNotFound() {
+    assertThat(accessLogDao.hasRegisteredLoginFrom("first", "127.0.0.2"), is(false));
+  }
+
+  @Test
+  @DataSet(value = ACCESS_LOG_TABLES, useSequenceFiltering = false)
+  void anonymousLoginDoesNotCountAsRegisteredLogin() {
+    assertThat(accessLogDao.hasRegisteredLoginFrom("second", "127.0.0.2"), is(false));
+  }
 }

@@ -71,6 +71,8 @@ class LoginModuleTest {
             .userJdbiDao(userJdbiDao)
             .nameValidation(nameValidation)
             .lobbyLoginMessageDao(() -> LOBBY_MESSAGE)
+            .loginThrottle(new LoginThrottle())
+            .isKnownIp((username, ip) -> ip.equals("known-ip"))
             .build();
   }
 
@@ -214,6 +216,64 @@ class LoginModuleTest {
       assertThat(result.isPasswordChangeRequired(), is(true));
       verify(anonymousLogin, never()).apply(any());
       verify(accessLogUpdater).accept(any());
+    }
+  }
+
+  @Nested
+  class ThrottledLogin {
+    private static final LoginRequest WRONG_PASSWORD =
+        LoginRequest.builder().name("name").password("wrong").build();
+
+    @BeforeEach
+    void useUpTheFreeAttempts() {
+      givenNameValidationIsOkay();
+      for (int i = 0; i < 5; i++) {
+        loginModule.doLogin(WRONG_PASSWORD, "system-id", "attacker-ip-" + i);
+      }
+    }
+
+    @Test
+    void correctPasswordFromUnknownIpIsRefusedWithTheWait() {
+      final LobbyLoginResponse result = loginModule.doLogin(LOGIN_REQUEST, "system-id", "new-ip");
+
+      assertFailedLogin(result);
+      assertThat(
+          result.getFailReason(),
+          is(
+              "Too many login attempts for this account. "
+                  + "Try again in 1 minute, or reset your password."));
+      verify(registeredLogin, never()).test(LOGIN_REQUEST);
+    }
+
+    @Test
+    void correctPasswordFromKnownIpSucceeds() {
+      when(registeredLogin.test(LOGIN_REQUEST)).thenReturn(true);
+      givenSuccessfulLoginIsRecorded();
+
+      assertSuccessLogin(loginModule.doLogin(LOGIN_REQUEST, "system-id", "known-ip"));
+    }
+
+    @Test
+    void tempPasswordFromUnknownIpSucceeds() {
+      when(tempPasswordLogin.test(LOGIN_REQUEST)).thenReturn(true);
+      givenSuccessfulLoginIsRecorded();
+
+      assertSuccessLogin(loginModule.doLogin(LOGIN_REQUEST, "system-id", "new-ip"));
+    }
+
+    @Test
+    void successfulLoginEndsTheThrottle() {
+      when(registeredLogin.test(LOGIN_REQUEST)).thenReturn(true);
+      givenSuccessfulLoginIsRecorded();
+
+      loginModule.doLogin(LOGIN_REQUEST, "system-id", "known-ip");
+
+      assertSuccessLogin(loginModule.doLogin(LOGIN_REQUEST, "system-id", "new-ip"));
+    }
+
+    private void givenSuccessfulLoginIsRecorded() {
+      when(userJdbiDao.lookupUserRoleByUserName("name")).thenReturn(Optional.of(UserRole.PLAYER));
+      when(apiKeyGenerator.apply(any())).thenReturn(API_KEY);
     }
   }
 
