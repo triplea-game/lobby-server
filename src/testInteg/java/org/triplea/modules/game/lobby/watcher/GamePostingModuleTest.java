@@ -32,12 +32,12 @@ class GamePostingModuleTest {
   @Test
   void connectivityCheckSucceeds() {
     when(connectivityCheck.canDoReverseConnect(
-            TestData.LOBBY_GAME.getHostAddress(), TestData.LOBBY_GAME.getHostPort()))
+            TestData.LOBBY_GAME.getHostAddress(), TestData.LOBBY_GAME.getHostPort(), "203.0.113.5"))
         .thenReturn(true);
     when(gameListing.postGame(ApiKey.of("api-key"), gamePostingRequest)).thenReturn("game-id");
 
     final GamePostingResponse gamePostingResponse =
-        gamePostingModule.postGame(ApiKey.of("api-key"), gamePostingRequest);
+        gamePostingModule.postGame(ApiKey.of("api-key"), gamePostingRequest, "203.0.113.5");
 
     assertThat(gamePostingResponse.isConnectivityCheckSucceeded(), is(true));
     assertThat(gamePostingResponse.getGameId(), is("game-id"));
@@ -46,11 +46,11 @@ class GamePostingModuleTest {
   @Test
   void connectivityCheckFails() {
     when(connectivityCheck.canDoReverseConnect(
-            TestData.LOBBY_GAME.getHostAddress(), TestData.LOBBY_GAME.getHostPort()))
+            TestData.LOBBY_GAME.getHostAddress(), TestData.LOBBY_GAME.getHostPort(), "203.0.113.5"))
         .thenReturn(false);
 
     final GamePostingResponse gamePostingResponse =
-        gamePostingModule.postGame(ApiKey.of("api-key"), gamePostingRequest);
+        gamePostingModule.postGame(ApiKey.of("api-key"), gamePostingRequest, "203.0.113.5");
 
     assertThat(gamePostingResponse.isConnectivityCheckSucceeded(), is(false));
     assertThat(gamePostingResponse.getGameId(), is(nullValue()));

@@ -1,6 +1,7 @@
 package org.triplea.lobby.server.controllers.lobby;
 
 import com.google.common.base.Preconditions;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,6 +24,7 @@ import org.triplea.http.client.lobby.game.lobby.watcher.PlayerJoinedNotification
 import org.triplea.http.client.lobby.game.lobby.watcher.PlayerLeftNotification;
 import org.triplea.http.client.lobby.game.lobby.watcher.UpdateGameRequest;
 import org.triplea.lobby.server.HttpController;
+import org.triplea.lobby.server.IpAddressExtractor;
 import org.triplea.modules.game.listing.GameListing;
 import org.triplea.modules.game.lobby.watcher.GamePostingModule;
 
@@ -52,10 +54,15 @@ public class LobbyWatcherController extends HttpController {
   @POST
   @Path(ServerPaths.POST_GAME_PATH)
   public GamePostingResponse postGame(
-      @Context final SecurityContext sc, final GamePostingRequest gamePostingRequest) {
+      @Context final SecurityContext sc,
+      @Context final RoutingContext routingContext,
+      final GamePostingRequest gamePostingRequest) {
     Preconditions.checkArgument(gamePostingRequest != null);
     Preconditions.checkArgument(gamePostingRequest.getLobbyGame() != null);
-    return gamePostingModule.postGame(user(sc).getApiKey(), gamePostingRequest);
+    return gamePostingModule.postGame(
+        user(sc).getApiKey(),
+        gamePostingRequest,
+        IpAddressExtractor.extractIpAddress(routingContext));
   }
 
   /**

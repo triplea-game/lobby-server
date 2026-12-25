@@ -26,11 +26,14 @@ public class GamePostingModule {
   }
 
   public GamePostingResponse postGame(
-      final ApiKey apiKey, final GamePostingRequest gamePostingRequest) {
+      final ApiKey apiKey,
+      final GamePostingRequest gamePostingRequest,
+      final String posterAddress) {
     final boolean canReverseConnect =
         connectivityCheck.canDoReverseConnect(
             gamePostingRequest.getLobbyGame().getHostAddress(),
-            gamePostingRequest.getLobbyGame().getHostPort());
+            gamePostingRequest.getLobbyGame().getHostPort(),
+            posterAddress);
 
     return canReverseConnect
         ? GamePostingResponse.builder()
