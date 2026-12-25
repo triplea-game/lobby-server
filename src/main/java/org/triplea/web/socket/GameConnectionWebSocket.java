@@ -13,9 +13,7 @@ import org.triplea.http.client.web.socket.WebsocketPaths;
 import org.triplea.server.qualifier.GameConnections;
 
 @ApplicationScoped
-@ServerEndpoint(
-    value = WebsocketPaths.GAME_CONNECTIONS,
-    configurator = RemoteAddressConfigurator.class)
+@ServerEndpoint(WebsocketPaths.GAME_CONNECTIONS)
 public class GameConnectionWebSocket {
   @Inject @GameConnections GenericWebSocket genericWebSocket;
 

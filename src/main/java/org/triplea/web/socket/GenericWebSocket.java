@@ -55,7 +55,8 @@ public class GenericWebSocket {
   }
 
   void onOpen(final Session session) {
-    if (!session.getUserProperties().containsKey(InetExtractor.IP_ADDRESS_KEY)) {
+    final Optional<String> ipAddress = RemoteAddressFilter.getIpAddress(session);
+    if (ipAddress.isEmpty()) {
       log.warn(
           "Rejecting WebSocket connection — no client IP address available (session: {})",
           session.getId());
@@ -68,6 +69,7 @@ public class GenericWebSocket {
       }
       return;
     }
+    session.getUserProperties().put(InetExtractor.IP_ADDRESS_KEY, ipAddress.get());
     onOpen(WebSocketSessionAdapter.fromSession(session));
   }
 
