@@ -6,11 +6,13 @@ import static org.hamcrest.collection.IsEmptyCollection.empty;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsCollectionContaining.hasItem;
 import static org.hamcrest.core.IsCollectionContaining.hasItems;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.common.net.InetAddresses;
+import jakarta.websocket.Session;
 import java.net.InetAddress;
 import java.util.Collection;
 import org.junit.jupiter.api.DisplayName;
@@ -74,10 +76,23 @@ class SessionSetTest {
     @Test
     @DisplayName("Add a session, then remove, should be no sessions present")
     void removeSession() {
+      when(session.getId()).thenReturn("id");
       sessionSet.put(session);
       sessionSet.remove(session);
 
       assertThat(sessionSet.values(), is(empty()));
+    }
+
+    @Test
+    @DisplayName("Opening and closing wrap the same session separately, it should still be removed")
+    void removeSessionWrappedAgain() {
+      final Session openedSession = mock(Session.class);
+      when(openedSession.getId()).thenReturn("id");
+
+      sessionSet.put(WebSocketSessionAdapter.fromSession(openedSession));
+      sessionSet.remove(WebSocketSessionAdapter.fromSession(openedSession));
+
+      assertThat(sessionSet.getSessions(), is(empty()));
     }
 
     @Test

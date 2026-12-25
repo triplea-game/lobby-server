@@ -11,9 +11,6 @@ import lombok.Getter;
 /**
  * Tracks sessions, can be used to listen to IP session ban events and close any matching sessions.
  *
- * <p>Closed sessions are removed when sessions are retrieved, so there is no need to 'remove' or
- * 'unregister' sessions.
- *
  * <ol>
  *   This class has two main purposes:
  *   <li>Unify common session tracking code
@@ -31,8 +28,9 @@ public class SessionSet {
     sessions.add(session);
   }
 
+  /** Matches by ID, because every websocket event wraps its session in a new object. */
   public void remove(final WebSocketSession session) {
-    sessions.remove(session);
+    sessions.removeIf(s -> s.getId().equals(session.getId()));
   }
 
   public Collection<WebSocketSession> values() {
