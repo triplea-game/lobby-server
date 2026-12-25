@@ -5,6 +5,7 @@ import static org.hamcrest.core.Is.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +15,7 @@ import com.google.common.net.InetAddresses;
 import com.google.gson.Gson;
 import java.net.InetAddress;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
@@ -33,7 +35,8 @@ import org.triplea.http.client.web.socket.messages.envelopes.ServerErrorMessage;
 @ExtendWith(MockitoExtension.class)
 class GenericWebSocketTest {
 
-  @SuppressWarnings("unused")
+  private static final Instant NOON = Instant.parse("2026-01-01T12:00:00Z");
+
   private static final Gson GSON = new Gson();
 
   @Mock private WebSocketSession session;
@@ -146,8 +149,72 @@ class GenericWebSocketTest {
 
     final var messageEnvelope = new ExampleMessage("status").toEnvelope();
 
-    genericWebSocket.onMessage(session, new Gson().toJson(messageEnvelope));
+    genericWebSocket.onMessage(session, new Gson().toJson(messageEnvelope), cache);
 
     verify(webSocketMessagingBus).onMessage(session, messageEnvelope);
+  }
+
+  @Test
+  void senderOverTheLimitIsWarnedOnceAndThenClosed() {
+    givenIpInSession("1.1.1.1");
+    when(session.getId()).thenReturn("session-id");
+    final MessageEnvelope envelope = new ExampleMessage("flood").toEnvelope();
+    final String message = GSON.toJson(envelope);
+
+    sendWholeMessages(MessageThrottle.MESSAGES_PER_MINUTE + MessageThrottle.MAX_DROPPED, message);
+
+    verify(webSocketMessagingBus, times(MessageThrottle.MESSAGES_PER_MINUTE))
+        .onMessage(session, envelope);
+    verify(messageSender).accept(eq(session), messageCaptor.capture());
+    assertThat(
+        messageCaptor.getValue().getMessageTypeId(),
+        is(ServerErrorMessage.TYPE.getMessageTypeId()));
+    verify(session, never()).close(any());
+
+    sendWholeMessages(1, message);
+
+    verify(session).close(any());
+  }
+
+  private void sendWholeMessages(final int count, final String message) {
+    for (int i = 0; i < count; i++) {
+      genericWebSocket.onMessage(session, message, true, NOON);
+    }
+  }
+
+  @Test
+  void messageOverTheLengthLimitIsRefusedWithAnError() {
+    when(session.getId()).thenReturn("session-id");
+
+    genericWebSocket.onMessage(
+        session, "x".repeat(GenericWebSocket.MAX_MESSAGE_LENGTH + 1), true, NOON);
+
+    verify(messageSender).accept(eq(session), messageCaptor.capture());
+    assertThat(
+        messageCaptor.getValue().getMessageTypeId(),
+        is(ServerErrorMessage.TYPE.getMessageTypeId()));
+    verify(webSocketMessagingBus, never()).onMessage(any(), any());
+    verify(session, never()).close(any());
+  }
+
+  @Test
+  void messageAtTheLengthLimitIsProcessed() {
+    givenIpInSession("1.1.1.1");
+    when(session.getId()).thenReturn("session-id");
+    final int overhead = GSON.toJson(new ExampleMessage("").toEnvelope()).length();
+    final MessageEnvelope envelope =
+        new ExampleMessage("x".repeat(GenericWebSocket.MAX_MESSAGE_LENGTH - overhead)).toEnvelope();
+
+    genericWebSocket.onMessage(session, GSON.toJson(envelope), true, NOON);
+
+    verify(webSocketMessagingBus).onMessage(session, envelope);
+  }
+
+  @Test
+  void fragmentedMessageClosesTheSession() {
+    genericWebSocket.onMessage(session, "{", false, NOON);
+
+    verify(session).close(any());
+    verify(webSocketMessagingBus, never()).onMessage(any(), any());
   }
 }

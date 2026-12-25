@@ -30,8 +30,8 @@ public class PlayerConnectionWebSocket {
   }
 
   @OnMessage
-  public void onMessage(final Session session, final String message) {
-    genericWebSocket.onMessage(session, message);
+  public void onMessage(final Session session, final String message, final boolean isLastFragment) {
+    genericWebSocket.onMessage(session, message, isLastFragment);
   }
 
   @OnClose

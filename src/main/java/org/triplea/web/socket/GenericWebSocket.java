@@ -12,6 +12,7 @@ import jakarta.websocket.Session;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
@@ -32,6 +33,12 @@ import org.triplea.http.client.web.socket.messages.envelopes.ServerErrorMessage;
 public class GenericWebSocket {
   @VisibleForTesting static final int MAX_BAD_MESSAGES = 2;
 
+  /**
+   * Game clients show the first 200 characters of a chat message. JSON escaping can grow a
+   * character several times over, and this still leaves room to spare.
+   */
+  @VisibleForTesting static final int MAX_MESSAGE_LENGTH = 8192;
+
   private static final Gson GSON = new Gson();
   private static final Cache<InetAddress, AtomicInteger> badMessageCache =
       Caffeine.newBuilder().expireAfterWrite(Duration.ofSeconds(30)).build();
@@ -39,6 +46,7 @@ public class GenericWebSocket {
   @Nonnull private final WebSocketMessagingBus webSocketMessagingBus;
   @Nullable private final Predicate<InetAddress> banCheck;
   @Nonnull private final MessageSender messageSender;
+  private final MessageThrottle messageThrottle = new MessageThrottle();
 
   public GenericWebSocket(
       @Nonnull final WebSocketMessagingBus webSocketMessagingBus,
@@ -81,12 +89,44 @@ public class GenericWebSocket {
     session.close(new CloseReason(CloseReason.CloseCodes.NORMAL_CLOSURE, "You have been banned"));
   }
 
-  public void onMessage(final Session session, final String message) {
-    onMessage(WebSocketSessionAdapter.fromSession(session), message, badMessageCache);
+  /**
+   * Handles a message, or closes the session if this is only a fragment of one. The server library
+   * buffers the fragments of a message without any size limit, so endpoints take them one by one
+   * instead; game clients don't fragment messages of an acceptable length.
+   */
+  void onMessage(final Session session, final String message, final boolean isLastFragment) {
+    onMessage(WebSocketSessionAdapter.fromSession(session), message, isLastFragment, Instant.now());
   }
 
-  public void onMessage(final WebSocketSession session, final String message) {
-    onMessage(session, message, badMessageCache);
+  @VisibleForTesting
+  void onMessage(
+      final WebSocketSession session,
+      final String message,
+      final boolean isLastFragment,
+      final Instant now) {
+    if (!isLastFragment) {
+      session.close(new CloseReason(CloseReason.CloseCodes.TOO_BIG, "Message too long"));
+      return;
+    }
+    switch (messageThrottle.check(session.getId(), now)) {
+      case ACCEPT -> {
+        if (message.length() > MAX_MESSAGE_LENGTH) {
+          respondWithServerError(messageSender, session, "Message not sent, it is too long");
+        } else {
+          onMessage(session, message, badMessageCache);
+        }
+      }
+      case DROP_AND_WARN ->
+          respondWithServerError(
+              messageSender,
+              session,
+              "You are sending messages too quickly, some were not sent. Please slow down.");
+      case DROP -> {}
+      case CLOSE -> {
+        log.warn("Closing websocket of {}, sent too many messages", session.getRemoteAddress());
+        session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, "Too many messages"));
+      }
+    }
   }
 
   @VisibleForTesting
@@ -121,7 +161,8 @@ public class GenericWebSocket {
       final InetAddress inetAddress = session.getRemoteAddress();
       incrementBadMessageCount(session, badMessageCache);
       logBadMessage(inetAddress, message);
-      respondWithServerError(messageSender, session);
+      respondWithServerError(
+          messageSender, session, "Server is unable to process request, error reading message");
       return Optional.empty();
     }
   }
@@ -154,11 +195,8 @@ public class GenericWebSocket {
   }
 
   private static void respondWithServerError(
-      final MessageSender messageSender, final WebSocketSession session) {
-    messageSender.accept(
-        session,
-        new ServerErrorMessage("Server is unable to process request, error reading message")
-            .toEnvelope());
+      final MessageSender messageSender, final WebSocketSession session, final String error) {
+    messageSender.accept(session, new ServerErrorMessage(error).toEnvelope());
   }
 
   void onClose(final Session session, final CloseReason closeReason) {
