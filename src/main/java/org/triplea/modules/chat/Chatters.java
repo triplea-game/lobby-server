@@ -20,7 +20,6 @@ import org.triplea.domain.data.UserName;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatEventReceivedMessage;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatParticipant;
 import org.triplea.web.socket.MessageBroadcaster;
-import org.triplea.web.socket.MessageSender;
 import org.triplea.web.socket.WebSocketSession;
 
 /** Keeps the current list of ChatParticipants and maps them to their websocket session. */
@@ -121,14 +120,17 @@ public class Chatters {
     return truncated;
   }
 
-  /** Shows a message in the chat window of just one player. */
-  public void sendToPlayer(final String playerChatId, final String message) {
-    lookupPlayerByChatId(playerChatId)
+  /** Shows a message in the chat window of just the players with the given IP. */
+  public void sendToIp(final InetAddress ip, final String message) {
+    MessageBroadcaster.build()
+        .accept(sessionsOfIp(ip), new ChatEventReceivedMessage(message).toEnvelope());
+  }
+
+  private Set<WebSocketSession> sessionsOfIp(final InetAddress ip) {
+    return participants.values().stream()
+        .filter(chatterSession -> chatterSession.getIp().equals(ip))
         .map(ChatterSession::getSession)
-        .ifPresent(
-            session ->
-                new MessageSender()
-                    .accept(session, new ChatEventReceivedMessage(message).toEnvelope()));
+        .collect(Collectors.toSet());
   }
 
   /**
@@ -141,11 +143,7 @@ public class Chatters {
    *     in chat).
    */
   public boolean disconnectIp(final InetAddress ip, final String disconnectMessage) {
-    final Set<WebSocketSession> sessions =
-        participants.values().stream()
-            .filter(chatterSession -> chatterSession.getIp().equals(ip))
-            .map(ChatterSession::getSession)
-            .collect(Collectors.toSet());
+    final Set<WebSocketSession> sessions = sessionsOfIp(ip);
 
     disconnectSession(sessions, disconnectMessage);
     return !sessions.isEmpty();
@@ -187,6 +185,14 @@ public class Chatters {
                   muteMinutes,
                   messageBroadcaster);
             });
+  }
+
+  /** Mutes a player who may have left, in that case the other players aren't told. */
+  public void muteIp(final InetAddress ip, final UserName userName, final long muteMinutes) {
+    muteIpAddress(ip, muteMinutes, Clock.systemUTC());
+    if (!sessionsOfIp(ip).isEmpty()) {
+      broadCastPlayerMutedMessageToAllPlayer(userName, muteMinutes, MessageBroadcaster.build());
+    }
   }
 
   public void unmuteIp(final InetAddress ip) {

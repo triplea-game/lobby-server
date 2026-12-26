@@ -10,6 +10,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.triplea.http.client.lobby.moderator.InfractionLevel;
+import org.triplea.http.client.lobby.moderator.PlayerSummary;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanData;
 import org.triplea.lobby.server.ControllerIntegrationTest;
 import org.triplea.lobby.server.HttpStatusException;
@@ -18,6 +19,7 @@ import org.triplea.lobby.server.LobbyHttpClientHelper;
 @QuarkusTest
 class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
   private static final String RECORD_INFRACTION_PATH = "/lobby/moderator/record-infraction";
+  private static final String FETCH_INFRACTIONS_PATH = "/lobby/moderator-toolbox/fetch-infractions";
   private static final String CONFIRM_USER_BAN_PATH = "/lobby/moderator-toolbox/confirm-user-ban";
   private static final String GET_USER_BANS_PATH = "/lobby/moderator-toolbox/get-user-bans";
 
@@ -53,6 +55,7 @@ class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
         NOT_MODERATORS,
         apiKey -> new LobbyHttpClientHelper(localhost, apiKey),
         c -> c.post(RECORD_INFRACTION_PATH, nuisance("spam", 0)),
+        c -> c.post(FETCH_INFRACTIONS_PATH, "system-id"),
         c -> c.post(CONFIRM_USER_BAN_PATH, "ban-id"));
   }
 
@@ -68,6 +71,30 @@ class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
               assertThat(ban.getReason()).isEqualTo("spam");
               assertThat(ban.getModeratorName()).isEqualTo("mod");
             });
+  }
+
+  @Test
+  void playerWhoLeftIsIdentifiedByTheAccessLog() {
+    client.post(
+        RECORD_INFRACTION_PATH,
+        Map.of(
+            "username", "gone",
+            "systemId", "system-id-gone",
+            "ip", "7.7.7.7",
+            "level", "HOSTILE",
+            "reason", "slur"));
+
+    final PlayerSummary player =
+        client.post(FETCH_INFRACTIONS_PATH, "system-id-gone", PlayerSummary.class);
+    assertThat(player.getInfractions()).hasSize(1);
+    assertThat(player.getPenalties()).hasSize(3);
+  }
+
+  @Test
+  void playerMustBeIdentified() {
+    assertStatus(
+        400,
+        () -> client.post(RECORD_INFRACTION_PATH, Map.of("level", "HOSTILE", "reason", "slur")));
   }
 
   @Test

@@ -2,6 +2,7 @@ package org.triplea.lobby.server.controllers.lobby.moderation;
 
 import com.google.common.base.Preconditions;
 import com.google.common.base.Strings;
+import com.google.common.net.InetAddresses;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,6 +20,7 @@ import org.jdbi.v3.core.Jdbi;
 import org.triplea.db.dao.user.role.UserRole;
 import org.triplea.http.client.ServerPaths;
 import org.triplea.http.client.lobby.moderator.BanPlayerRequest;
+import org.triplea.http.client.lobby.moderator.PlayerSummary;
 import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanParams;
 import org.triplea.lobby.server.HttpController;
@@ -94,13 +96,24 @@ public class UserBanController extends HttpController {
     return Response.ok().build();
   }
 
+  @POST
+  @Path(ServerPaths.FETCH_INFRACTIONS_PATH)
+  public PlayerSummary fetchInfractions(final String systemId) {
+    Preconditions.checkArgument(systemId != null);
+    return bannedUsersService.fetchInfractions(systemId);
+  }
+
   /** Returns 409 if the moderator was shown outdated infractions of the player. */
   @POST
   @Path(ServerPaths.RECORD_INFRACTION_PATH)
   public Response recordInfraction(
       @Context final SecurityContext sc, final RecordInfractionRequest request) {
     Preconditions.checkArgument(request != null);
-    Preconditions.checkArgument(request.getPlayerChatId() != null);
+    Preconditions.checkArgument(
+        request.getPlayerChatId() != null
+            || (request.getUsername() != null
+                && request.getSystemId() != null
+                && InetAddresses.isInetAddress(Strings.nullToEmpty(request.getIp()))));
     Preconditions.checkArgument(request.getLevel() != null);
     Preconditions.checkArgument(!Strings.nullToEmpty(request.getReason()).isBlank());
     Preconditions.checkArgument(
