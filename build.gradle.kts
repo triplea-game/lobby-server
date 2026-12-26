@@ -82,7 +82,7 @@ tasks.withType<Test> {
 
 spotless {
     java {
-        googleJavaFormat()
+        googleJavaFormat("1.28.0")
         removeUnusedImports()
     }
 }
@@ -112,7 +112,7 @@ dependencies {
 
     // Non-DropWizard dependencies retained from before
     implementation("at.favre.lib:bcrypt:0.10.2")
-    implementation("com.google.code.gson:gson:2.14.0")
+    implementation("com.google.code.gson:gson")
     implementation("com.sun.mail:jakarta.mail:2.0.2")
     implementation("triplea:lobby-client-data:$tripleaVersion")
 
@@ -125,19 +125,18 @@ dependencies {
     testImplementation("org.java-websocket:Java-WebSocket:1.6.0")
 
     testImplementation("com.github.database-rider:rider-junit5:1.43.0")
-    testImplementation("com.github.npathai:hamcrest-optional:2.0.0")
+    testImplementation("com.github.npathai:hamcrest-optional:2.0.0") {
+        exclude(group = "org.hamcrest", module = "hamcrest-core") // 1.3, same classes as hamcrest 2.x
+    }
     testImplementation("org.assertj:assertj-core:3.27.7")
 
-    testImplementation("org.awaitility:awaitility:4.3.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-params:6.1.0")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.0")
+    testImplementation("org.awaitility:awaitility")
+    testImplementation("org.junit.jupiter:junit-jupiter-api")
+    testImplementation("org.junit.jupiter:junit-jupiter-params")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
 
-    testImplementation("org.mockito:mockito-core:5.23.0")
-    testImplementation("org.mockito:mockito-junit-jupiter:5.23.0")
-    testImplementation("org.wiremock:wiremock:3.7.0")
-    testImplementation("ru.lanwen.wiremock:wiremock-junit5:1.3.1")
-    testImplementation("uk.co.datumedge:hamcrest-json:0.3")
+    testImplementation("org.mockito:mockito-core")
+    testImplementation("org.mockito:mockito-junit-jupiter")
 
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.0")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
