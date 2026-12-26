@@ -90,7 +90,11 @@ public class UserBanService {
     if (removedBan == null) {
       return false;
     }
-    chatters.unmuteIp(InetAddresses.forString(removedBan.ip()));
+    final Instant endOfMute = removedBan.dateCreated().plus(InfractionPenalty.MUTE.getDuration());
+    // Otherwise the player may be muted for something else, that mute stays.
+    if (removedBan.isMute() && endOfMute.isAfter(Instant.now())) {
+      chatters.unmuteIp(InetAddresses.forString(removedBan.ip()));
+    }
 
     moderatorAuditHistoryDao.addAuditRecord(
         ModeratorAuditHistoryDao.AuditArgs.builder()

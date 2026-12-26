@@ -130,7 +130,9 @@ class UserBanServiceTest {
     @Test
     void removeUserBanSuccessCase() {
       when(userBanDao.removeBan(BAN_ID))
-          .thenReturn(Optional.of(new RemovedBanRecord(USERNAME, "99.99.0.99")));
+          .thenReturn(
+              Optional.of(
+                  new RemovedBanRecord(USERNAME, "99.99.0.99", Instant.now(), Instant.now())));
 
       final boolean result = bannedUsersService.removeUserBan(MODERATOR_ID, BAN_ID);
 

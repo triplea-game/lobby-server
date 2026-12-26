@@ -31,7 +31,8 @@ public class UserBanDao {
                         b.date_created,
                         b.level,
                         b.reason,
-                        b.unconfirmed_expiry,
+                        case when b.ban_expiry > now() then b.unconfirmed_expiry end
+                          as unconfirmed_expiry,
                         m.username as moderator_name
                       from banned_user b
                       left join lobby_user m on m.id = b.moderator_id
@@ -90,7 +91,9 @@ public class UserBanDao {
             handle
                 .createQuery(
                     """
-                    delete from banned_user where public_id = :banId returning username, ip
+                    delete from banned_user
+                      where public_id = :banId
+                      returning username, ip, ban_expiry, date_created
                     """)
                 .bind("banId", banId)
                 .map(ConstructorMapper.of(RemovedBanRecord.class))
