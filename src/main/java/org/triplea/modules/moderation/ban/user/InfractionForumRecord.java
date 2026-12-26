@@ -4,23 +4,24 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jdbi.v3.core.Jdbi;
-import org.triplea.db.dao.user.ban.InfractionRecord;
 import org.triplea.db.dao.user.ban.InfractionToPostRecord;
 import org.triplea.db.dao.user.ban.UserBanDao;
 
 /**
  * Posts each infraction to the forum, where the moderators can review and discuss it. That takes
- * the place of a second moderator having to agree beforehand.
+ * the place of a second moderator having to agree beforehand. Each player has one topic, so that it
+ * shows whether the next penalty is fair.
  */
 @ApplicationScoped
 @Slf4j
@@ -63,8 +64,8 @@ public class InfractionForumRecord {
   }
 
   /**
-   * Posts the infractions of the last week that the forum has no topic about. Usually that is the
-   * one just recorded, but also any that the forum was down for.
+   * Posts the infractions of the last week that aren't on the forum yet. Usually that is the one
+   * just recorded, but also any that the forum was down for.
    */
   public void postNewInfractions() {
     forumClient.ifPresent(client -> executor.execute(() -> postNewInfractions(client)));
@@ -73,8 +74,7 @@ public class InfractionForumRecord {
   private void postNewInfractions(final ForumClient client) {
     for (final InfractionToPostRecord infraction : userBanDao.lookupInfractionsToPost()) {
       try {
-        final int topicId = client.createTopic(categoryId, title(infraction), content(infraction));
-        userBanDao.setForumTopic(infraction.banId(), topicId);
+        userBanDao.setForumTopic(infraction.banId(), post(client, infraction));
       } catch (final InterruptedException e) {
         Thread.currentThread().interrupt();
         return;
@@ -85,28 +85,39 @@ public class InfractionForumRecord {
     }
   }
 
+  /** Returns the id of the topic that the infraction was posted to. */
+  private int post(final ForumClient client, final InfractionToPostRecord infraction)
+      throws IOException, InterruptedException {
+    final String content = content(infraction);
+    final Optional<Integer> topicOfPlayer = userBanDao.lookupForumTopic(infraction.systemId());
+    return topicOfPlayer.isPresent() && client.reply(topicOfPlayer.get(), content)
+        ? topicOfPlayer.get()
+        : client.createTopic(categoryId, "Infractions of " + infraction.username(), content);
+  }
+
   /** Tells the topic of an infraction, if there is one, that a moderator has removed it. */
-  public void postRemoval(final Integer topicId, final int moderatorId) {
+  public void postRemoval(
+      @Nullable final Integer topicId, final String banId, final int moderatorId) {
     if (topicId == null || topicId == 0) {
       return;
     }
-    forumClient.ifPresent(client -> executor.execute(() -> reply(client, topicId, moderatorId)));
+    forumClient.ifPresent(
+        client -> executor.execute(() -> replyRemoval(client, topicId, banId, moderatorId)));
   }
 
-  private void reply(final ForumClient client, final int topicId, final int moderatorId) {
+  private void replyRemoval(
+      final ForumClient client, final int topicId, final String banId, final int moderatorId) {
     try {
       client.reply(
-          topicId, "Infraction removed by " + userBanDao.lookupModeratorName(moderatorId) + ".");
+          topicId,
+          String.format(
+              "Infraction removed by %s. Ban ID: %s",
+              userBanDao.lookupModeratorName(moderatorId), banId));
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
     } catch (final Exception e) {
       log.warn("Could not post the removal of an infraction to topic {}", topicId, e);
     }
-  }
-
-  private static String title(final InfractionToPostRecord infraction) {
-    return String.format(
-        "%s: %s (%s)", infraction.username(), penalty(infraction), infraction.level());
   }
 
   private static String penalty(final InfractionToPostRecord infraction) {
@@ -124,8 +135,6 @@ public class InfractionForumRecord {
         - **Moderator:** %s
         - **Ban ID:** %s
 
-        **Earlier infractions in the last 12 months:** %s
-
         **Lobby chat of the hour before:**
 
         ```
@@ -141,26 +150,7 @@ public class InfractionForumRecord {
         penalty(infraction),
         infraction.moderatorName(),
         infraction.banId(),
-        earlierInfractions(infraction),
         chatBefore(infraction));
-  }
-
-  private String earlierInfractions(final InfractionToPostRecord infraction) {
-    final List<InfractionRecord> earlier =
-        userBanDao.lookupInfractions(infraction.systemId()).stream()
-            .filter(other -> other.dateCreated().isBefore(infraction.dateCreated()))
-            .toList();
-    return earlier.isEmpty()
-        ? "none"
-        : earlier.stream()
-            .map(
-                other ->
-                    String.format(
-                        "%n- %s %s: %s",
-                        other.dateCreated().toString().substring(0, 10),
-                        other.level(),
-                        other.reason()))
-            .collect(Collectors.joining());
   }
 
   private String chatBefore(final InfractionToPostRecord infraction) {

@@ -24,29 +24,34 @@ class ForumClient {
   /** Returns the id of the new topic, or zero if the forum holds it back for approval. */
   int createTopic(final int categoryId, final String title, final String content)
       throws IOException, InterruptedException {
-    final JsonObject response =
-        post("/api/v3/topics", Map.of("cid", categoryId, "title", title, "content", content));
-    return response.has("tid") ? response.get("tid").getAsInt() : 0;
-  }
-
-  void reply(final int topicId, final String content) throws IOException, InterruptedException {
-    post("/api/v3/topics/" + topicId, Map.of("content", content));
-  }
-
-  private JsonObject post(final String path, final Map<String, Object> body)
-      throws IOException, InterruptedException {
     final HttpResponse<String> response =
-        httpClient.send(
-            HttpRequest.newBuilder(forumUri.resolve(path))
-                .timeout(TIMEOUT)
-                .header("Authorization", "Bearer " + token)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
+        post("/api/v3/topics", Map.of("cid", categoryId, "title", title, "content", content));
     if (response.statusCode() != 200) {
       throw new IOException("Forum answered with status " + response.statusCode());
     }
-    return GSON.fromJson(response.body(), JsonObject.class).getAsJsonObject("response");
+    final JsonObject topic =
+        GSON.fromJson(response.body(), JsonObject.class).getAsJsonObject("response");
+    return topic.has("tid") ? topic.get("tid").getAsInt() : 0;
+  }
+
+  /** Returns false if the forum refuses replies to the topic, EG: because it was deleted. */
+  boolean reply(final int topicId, final String content) throws IOException, InterruptedException {
+    final int status = post("/api/v3/topics/" + topicId, Map.of("content", content)).statusCode();
+    if (status != 200 && status / 100 != 4) {
+      throw new IOException("Forum answered with status " + status);
+    }
+    return status == 200;
+  }
+
+  private HttpResponse<String> post(final String path, final Map<String, Object> body)
+      throws IOException, InterruptedException {
+    return httpClient.send(
+        HttpRequest.newBuilder(forumUri.resolve(path))
+            .timeout(TIMEOUT)
+            .header("Authorization", "Bearer " + token)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
   }
 }

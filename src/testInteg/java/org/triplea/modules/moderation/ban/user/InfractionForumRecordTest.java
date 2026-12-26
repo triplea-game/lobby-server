@@ -39,6 +39,7 @@ class InfractionForumRecordTest {
 
   private final List<Request> requests = new CopyOnWriteArrayList<>();
   private volatile int forumStatus = 200;
+  private volatile String refusedPath = "";
   private volatile String forumAnswer = "{\"response\": {\"tid\": 77}}";
 
   private HttpServer forum;
@@ -61,7 +62,9 @@ class InfractionForumRecordTest {
                               exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
                           JsonObject.class)));
           final byte[] answer = forumAnswer.getBytes(StandardCharsets.UTF_8);
-          exchange.sendResponseHeaders(forumStatus, answer.length);
+          exchange.sendResponseHeaders(
+              exchange.getRequestURI().getPath().equals(refusedPath) ? 404 : forumStatus,
+              answer.length);
           exchange.getResponseBody().write(answer);
           exchange.close();
         });
@@ -82,12 +85,17 @@ class InfractionForumRecordTest {
   }
 
   private void addInfraction(final String banId, final long banMinutes, final int known) {
+    addInfraction("secret-system-id", banId, banMinutes, known);
+  }
+
+  private void addInfraction(
+      final String systemId, final String banId, final long banMinutes, final int known) {
     assertThat(
             userBanDao.addInfraction(
                 NewInfraction.builder()
                     .banId(banId)
                     .username("troll")
-                    .systemId("secret-system-id")
+                    .systemId(systemId)
                     .ip("9.8.7.6")
                     .level(InfractionLevel.HOSTILE)
                     .reason("reason of " + banId)
@@ -109,19 +117,18 @@ class InfractionForumRecordTest {
             handle.execute(
                 "insert into lobby_chat_history(username, lobby_api_key_id, message)"
                     + " select 'troll', id, 'awful ``` things' from lobby_api_key limit 1"));
-    addInfraction("earlier", 0, 0);
-    addInfraction("ban", 2 * 24 * 60, 1);
+    addInfraction("ban", 2 * 24 * 60, 0);
 
     forumRecord.postNewInfractions();
 
-    awaitRequests(2);
-    final Request request = requests.get(1);
+    awaitRequests(1);
+    final Request request = requests.get(0);
     assertThat(request.path()).isEqualTo("/api/v3/topics");
     assertThat(request.authorization()).isEqualTo("Bearer forum-token");
     assertThat(request.body().get("cid").getAsInt()).isEqualTo(42);
-    assertThat(request.body().get("title").getAsString()).isEqualTo("troll: 2 day ban (HOSTILE)");
+    assertThat(request.body().get("title").getAsString()).isEqualTo("Infractions of troll");
     assertThat(request.body().get("content").getAsString())
-        .contains("**Reason:** reason of ban", "**Moderator:** mod", "HOSTILE: reason of earlier")
+        .contains("**Reason:** reason of ban", "**Penalty:** 2 day ban", "**Moderator:** mod")
         .contains("troll: awful ''' things")
         .doesNotContain("secret-system-id", "9.8.7.6");
   }
@@ -138,6 +145,33 @@ class InfractionForumRecordTest {
 
     awaitRequests(2);
     assertThat(requests.get(1).body().get("content").getAsString()).contains("reason of next");
+  }
+
+  @Test
+  void laterInfractionsOfAPlayerAreRepliesToTheirTopic() {
+    addInfraction("first", 60, 0);
+    addInfraction("second", 60, 1);
+    addInfraction("other-system-id", "other", 60, 0);
+
+    forumRecord.postNewInfractions();
+
+    awaitRequests(3);
+    assertThat(requests.stream().map(Request::path))
+        .containsExactly("/api/v3/topics", "/api/v3/topics/77", "/api/v3/topics");
+  }
+
+  @Test
+  void playerGetsANewTopicIfTheOldOneTakesNoReplies() {
+    addInfraction("first", 60, 0);
+    forumRecord.postNewInfractions();
+    await().untilAsserted(() -> assertThat(userBanDao.lookupInfractionsToPost()).isEmpty());
+    refusedPath = "/api/v3/topics/77";
+
+    addInfraction("second", 60, 1);
+    forumRecord.postNewInfractions();
+
+    awaitRequests(3);
+    assertThat(requests.get(2).path()).isEqualTo("/api/v3/topics");
   }
 
   @Test
@@ -172,11 +206,12 @@ class InfractionForumRecordTest {
     forumRecord.postNewInfractions();
     await().untilAsserted(() -> assertThat(userBanDao.lookupInfractionsToPost()).isEmpty());
 
-    forumRecord.postRemoval(userBanDao.removeBan("ban").orElseThrow().forumTopicId(), MODERATOR);
+    forumRecord.postRemoval(
+        userBanDao.removeBan("ban").orElseThrow().forumTopicId(), "ban", MODERATOR);
 
     awaitRequests(2);
     assertThat(requests.get(1).path()).isEqualTo("/api/v3/topics/77");
     assertThat(requests.get(1).body().get("content").getAsString())
-        .isEqualTo("Infraction removed by mod.");
+        .isEqualTo("Infraction removed by mod. Ban ID: ban");
   }
 }
