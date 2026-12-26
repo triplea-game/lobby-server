@@ -2,6 +2,7 @@ package org.triplea.lobby.server.access.authorization;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.core.StringContains.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -26,6 +27,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.triplea.db.dao.user.ban.BanLookupRecord;
 import org.triplea.db.dao.user.ban.UserBanDao;
+import org.triplea.http.client.lobby.login.LobbyLoginResponse;
+import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.lobby.server.LobbyHeaders;
 
 @SuppressWarnings("SameParameterValue")
@@ -93,6 +96,24 @@ class BannedPlayerFilterTest {
       verifyForbiddenRequest();
     }
 
+    @Test
+    @DisplayName("Login is answered with a fail reason, clients can't read the text of a 401")
+    void bannedPlayerSeesTheReasonWhenLoggingIn() {
+      givenIpAndSystemId();
+      givenCurrentTimeIs(NOW_TIME);
+      givenBannedWithExpiryAndBanIdentifier(NOW_TIME.plus(5, ChronoUnit.MINUTES), BAN_ID);
+      when(httpServerRequest.path()).thenReturn("/lobby/user-login/authenticate");
+
+      bannedPlayerFilter.filter(containerRequestContext);
+
+      final ArgumentCaptor<Response> responseCaptor = ArgumentCaptor.forClass(Response.class);
+      verify(containerRequestContext).abortWith(responseCaptor.capture());
+      final var loginResponse = (LobbyLoginResponse) responseCaptor.getValue().getEntity();
+      assertThat(loginResponse.getFailReason(), containsString(BAN_ID));
+      assertThat(loginResponse.getFailReason(), containsString("spamming the chat"));
+      assertThat(loginResponse.getApiKey(), is(nullValue()));
+    }
+
     private void givenCurrentTimeIs(final Instant nowTime) {
       when(clock.instant()).thenReturn(nowTime);
     }
@@ -102,7 +123,12 @@ class BannedPlayerFilterTest {
       when(userBanDao.lookupBan(IP, SYSTEM_ID))
           .thenReturn(
               Optional.of(
-                  BanLookupRecord.builder().banExpiry(banExpiry).publicBanId(banId).build()));
+                  BanLookupRecord.builder()
+                      .banExpiry(banExpiry)
+                      .publicBanId(banId)
+                      .level(InfractionLevel.HOSTILE)
+                      .reason("spamming the chat")
+                      .build()));
     }
 
     private void verifyForbiddenRequest() {
@@ -113,6 +139,8 @@ class BannedPlayerFilterTest {
       assertThat(response.getStatus(), is(Response.Status.UNAUTHORIZED.getStatusCode()));
       assertThat((String) response.getEntity(), containsString("5 minutes"));
       assertThat((String) response.getEntity(), containsString(BAN_ID));
+      assertThat((String) response.getEntity(), containsString("spamming the chat"));
+      assertThat((String) response.getEntity(), containsString("HOSTILE"));
     }
   }
 
