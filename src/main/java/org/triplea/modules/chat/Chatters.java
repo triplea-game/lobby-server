@@ -139,6 +139,17 @@ public class Chatters {
         .accept(sessionsOfIp(ip), new ChatEventReceivedMessage(message).toEnvelope());
   }
 
+  /** Shows a message in the chat window of just the moderators. */
+  public void sendToModerators(final String message) {
+    MessageBroadcaster.build()
+        .accept(
+            participants.values().stream()
+                .filter(chatterSession -> chatterSession.getChatParticipant().isModerator())
+                .map(ChatterSession::getSession)
+                .collect(Collectors.toSet()),
+            new ChatEventReceivedMessage(message).toEnvelope());
+  }
+
   private Set<WebSocketSession> sessionsOfIp(final InetAddress ip) {
     return participants.values().stream()
         .filter(chatterSession -> chatterSession.getIp().equals(ip))

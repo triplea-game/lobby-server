@@ -22,6 +22,7 @@ import org.triplea.domain.data.UserName;
 import org.triplea.http.client.lobby.login.LobbyLoginResponse;
 import org.triplea.http.client.lobby.login.LoginRequest;
 import org.triplea.modules.chat.Chatters;
+import org.triplea.modules.moderation.report.ModeratorTasks;
 import org.triplea.modules.user.account.NameValidation;
 import org.triplea.modules.user.account.login.authorizer.anonymous.AnonymousLogin;
 import org.triplea.modules.user.account.login.authorizer.registered.PasswordCheck;
@@ -37,6 +38,7 @@ public class LoginModule {
   @Nonnull private final UserJdbiDao userJdbiDao;
   @Nonnull private final Function<String, Optional<String>> nameValidation;
   @Nonnull private final Supplier<String> lobbyLoginMessageDao;
+  @Nonnull private final Supplier<String> moderatorTasks;
   @Nonnull private final LoginThrottle loginThrottle;
 
   /** Tests whether a username has logged in to its registered account from an IP before. */
@@ -52,6 +54,7 @@ public class LoginModule {
         .registeredLogin(PasswordCheck.build(jdbi))
         .nameValidation(NameValidation.build(jdbi))
         .lobbyLoginMessageDao(LobbyLoginMessageDao.build(jdbi))
+        .moderatorTasks(ModeratorTasks.build(jdbi))
         .loginThrottle(new LoginThrottle())
         .isKnownIp(new AccessLogDao(jdbi)::hasRegisteredLoginFrom)
         .build();
@@ -89,10 +92,11 @@ public class LoginModule {
     if (hasPassword && throttleWait.isEmpty() && registeredLogin.test(loginRequest)) {
       loginThrottle.reset(loginRequest.getName());
       final ApiKey apiKey = recordLoginAndGenerateApiKey(loginRequest, playerSystemId, newId(), ip);
+      final boolean moderator = isModerator(loginRequest.getName());
       return LobbyLoginResponse.builder()
           .apiKey(apiKey.getValue())
-          .moderator(isModerator(loginRequest.getName()))
-          .lobbyMessage(lobbyLoginMessageDao.get())
+          .moderator(moderator)
+          .lobbyMessage(lobbyLoginMessageDao.get() + (moderator ? moderatorTasks.get() : ""))
           .build();
       // Successful login using a temp password. Never throttled: these are too random to guess, and
       // are the way in for an owner on a new IP while their account is under attack.
