@@ -10,6 +10,7 @@ delete from game_hosting_api_key;
 delete from lobby_chat_history;
 delete from lobby_api_key;
 delete from moderator_action_history;
+delete from player_report;
 delete from temp_password_request;
 delete from temp_password_request_history;
 delete from lobby_user;

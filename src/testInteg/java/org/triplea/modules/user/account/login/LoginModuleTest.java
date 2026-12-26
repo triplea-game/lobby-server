@@ -71,6 +71,7 @@ class LoginModuleTest {
             .userJdbiDao(userJdbiDao)
             .nameValidation(nameValidation)
             .lobbyLoginMessageDao(() -> LOBBY_MESSAGE)
+            .moderatorTasks(() -> " 2 reports")
             .loginThrottle(new LoginThrottle())
             .isKnownIp((username, ip) -> ip.equals("known-ip"))
             .build();
@@ -290,6 +291,7 @@ class LoginModuleTest {
           loginModule.doLogin(LOGIN_REQUEST, SYSTEM_ID.getValue(), IP);
 
       assertThat(result.isModerator(), is(true));
+      assertThat(result.getLobbyMessage(), is(LOBBY_MESSAGE + " 2 reports"));
     }
 
     private void givenLoginWithUserRole(final String userRole) {
