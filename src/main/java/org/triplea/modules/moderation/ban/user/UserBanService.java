@@ -100,7 +100,7 @@ public class UserBanService {
             .actionTarget(removedBan.username())
             .moderatorUserId(moderatorId)
             .build());
-    forumRecord.postRemoval(removedBan.forumTopicId(), moderatorId);
+    forumRecord.postRemoval(removedBan.forumTopicId(), banId, moderatorId);
     return true;
   }
 

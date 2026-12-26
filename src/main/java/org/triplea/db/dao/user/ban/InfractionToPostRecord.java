@@ -4,7 +4,7 @@ import java.time.Instant;
 import org.jdbi.v3.core.mapper.reflect.ColumnName;
 import org.triplea.modules.moderation.ban.user.InfractionLevel;
 
-/** An infraction that the forum has no topic about. */
+/** An infraction that isn't on the forum yet. */
 public record InfractionToPostRecord(
     @ColumnName("public_id") String banId,
     @ColumnName("username") String username,

@@ -171,7 +171,7 @@ public class UserBanDao {
         });
   }
 
-  /** The infractions of the last week that the forum has no topic about, oldest first. */
+  /** The infractions of the last week that aren't on the forum yet, oldest first. */
   public List<InfractionToPostRecord> lookupInfractionsToPost() {
     return jdbi.withHandle(
         handle ->
@@ -189,6 +189,23 @@ public class UserBanDao {
                     """)
                 .map(ConstructorMapper.of(InfractionToPostRecord.class))
                 .list());
+  }
+
+  /** The topic that the last infraction of the player was posted to. */
+  public Optional<Integer> lookupForumTopic(String systemId) {
+    return jdbi.withHandle(
+        handle ->
+            handle
+                .createQuery(
+                    """
+                    select forum_topic_id from banned_user
+                      where system_id = :systemId and forum_topic_id > 0
+                      order by date_created desc
+                      limit 1
+                    """)
+                .bind("systemId", systemId)
+                .mapTo(Integer.class)
+                .findOne());
   }
 
   public void setForumTopic(String banId, int topicId) {
