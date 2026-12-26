@@ -1,7 +1,5 @@
 package org.triplea.db.dao.moderator.player.info;
 
-import java.time.Instant;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -16,11 +14,9 @@ import org.triplea.db.dao.user.history.PlayerHistoryDao;
 import org.triplea.db.dao.user.history.PlayerHistoryRecord;
 import org.triplea.domain.data.SystemId;
 import org.triplea.domain.data.UserName;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.PlayerSummary;
 import org.triplea.http.client.lobby.moderator.PlayerSummary.Alias;
 import org.triplea.http.client.lobby.moderator.PlayerSummary.BanInformation;
-import org.triplea.http.client.lobby.moderator.PlayerSummary.Penalty;
 import org.triplea.modules.chat.Chatters;
 import org.triplea.modules.game.listing.GameListing;
 import org.triplea.modules.moderation.ban.user.InfractionPenalty;
@@ -81,7 +77,7 @@ public class FetchPlayerInfoModule {
                   lookupPlayerAliases(gamePlayerLookup.getSystemId(), gamePlayerLookup.getIp()))
               .bans(lookupPlayerBans(gamePlayerLookup.getSystemId(), gamePlayerLookup.getIp()))
               .infractions(infractions.stream().map(InfractionRecord::toInfraction).toList())
-              .penalties(nextPenalties(infractions));
+              .penalties(InfractionPenalty.nextPenalties(infractions));
     }
 
     return playerSummaryBuilder.build();
@@ -110,21 +106,5 @@ public class FetchPlayerInfoModule {
     return playerInfoForModeratorDao.lookupPlayerBanRecords(systemId.getValue(), ip).stream()
         .map(PlayerBanRecord::toBanInformation)
         .collect(Collectors.toList());
-  }
-
-  private static List<Penalty> nextPenalties(final List<InfractionRecord> infractions) {
-    return Arrays.stream(InfractionLevel.values())
-        .map(
-            level ->
-                Penalty.builder()
-                    .level(level)
-                    .description(
-                        InfractionPenalty.of(
-                                level,
-                                infractions.stream().map(InfractionRecord::dateCreated).toList(),
-                                Instant.now())
-                            .describeToModerator())
-                    .build())
-        .toList();
   }
 }
