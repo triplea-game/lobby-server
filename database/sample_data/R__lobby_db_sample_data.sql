@@ -7,6 +7,8 @@ from lobby_api_key;
 delete
 from game_hosting_api_key;
 delete
+from banned_user;
+delete
 from lobby_user;
 delete
 from access_log;
