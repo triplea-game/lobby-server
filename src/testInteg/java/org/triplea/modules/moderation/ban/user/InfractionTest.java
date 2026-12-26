@@ -65,6 +65,7 @@ class InfractionTest {
             .chatters(chatters)
             .chatMessagingBus(mock(WebSocketMessagingBus.class))
             .gameMessagingBus(gameHosts)
+            .forumRecord(mock(InfractionForumRecord.class))
             .build();
     when(session.getId()).thenReturn("session");
     when(session.isOpen()).thenReturn(true);
