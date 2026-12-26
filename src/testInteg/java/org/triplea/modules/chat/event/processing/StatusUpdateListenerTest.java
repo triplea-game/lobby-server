@@ -61,6 +61,22 @@ class StatusUpdateListenerTest {
     verifyMessageContents(messageCaptor.getValue());
   }
 
+  @Test
+  void statusIsCutToTheMaximumLength() {
+    when(messageContext.getSenderSession()).thenReturn(session);
+    when(messageContext.getMessage())
+        .thenReturn(new PlayerStatusUpdateSentMessage("x".repeat(241)));
+    givenChatterSession(
+        session,
+        ChatParticipant.builder().playerChatId(LoginModule.newId()).userName("user-name").build());
+
+    statusUpdateListener.accept(messageContext);
+
+    verify(chatters).updateStatus(UserName.of("user-name"), "x".repeat(240));
+    verify(messageContext).broadcastMessage(messageCaptor.capture());
+    assertThat(messageCaptor.getValue().getStatus()).isEqualTo("x".repeat(240));
+  }
+
   private void givenChatterSession(
       final WebSocketSession session, final ChatParticipant chatParticipant) {
     when(chatters.lookupPlayerBySession(session))
