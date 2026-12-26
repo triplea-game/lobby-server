@@ -17,17 +17,17 @@ class InfractionPenaltyTest {
   @ParameterizedTest
   @CsvSource({
     "NUISANCE, 0, MUTE",
-    "NUISANCE, 1, ONE_DAY",
+    "NUISANCE, 1, TWO_DAYS",
     "NUISANCE, 2, ONE_WEEK",
     "NUISANCE, 3, ONE_MONTH",
     "NUISANCE, 9, ONE_MONTH",
-    "HOSTILE, 0, ONE_DAY",
+    "HOSTILE, 0, TWO_DAYS",
     "HOSTILE, 1, ONE_WEEK",
     "HOSTILE, 2, ONE_MONTH",
-    "HOSTILE, 3, PERMANENT",
-    "HOSTILE, 9, PERMANENT",
-    "OUT, 0, PERMANENT",
-    "OUT, 9, PERMANENT",
+    "HOSTILE, 3, ONE_YEAR",
+    "HOSTILE, 9, ONE_YEAR",
+    "OUT, 0, ONE_YEAR",
+    "OUT, 9, ONE_YEAR",
   })
   void eachEarlierInfractionMovesOneStepUp(
       final InfractionLevel level, final int earlier, final InfractionPenalty expected) {
@@ -48,7 +48,7 @@ class InfractionPenaltyTest {
             NOW.minus(Duration.ofMinutes(1)));
 
     assertThat(InfractionPenalty.of(InfractionLevel.HOSTILE, threeToday, NOW))
-        .isEqualTo(InfractionPenalty.ONE_DAY);
+        .isEqualTo(InfractionPenalty.TWO_DAYS);
   }
 
   @Test
@@ -65,18 +65,18 @@ class InfractionPenaltyTest {
     final List<Instant> yesterday = List.of(NOW.minus(Duration.ofHours(24)));
 
     assertThat(InfractionPenalty.of(InfractionLevel.NUISANCE, yesterday, NOW))
-        .isEqualTo(InfractionPenalty.ONE_DAY);
+        .isEqualTo(InfractionPenalty.TWO_DAYS);
   }
 
   @ParameterizedTest
   @CsvSource({
     "MUTE, false",
-    "ONE_DAY, false",
+    "TWO_DAYS, false",
     "ONE_WEEK, true",
     "ONE_MONTH, true",
-    "PERMANENT, true"
+    "ONE_YEAR, true"
   })
-  void onlyBansOfMoreThanOneDayNeedASecondModerator(
+  void onlyBansOfMoreThanTwoDaysNeedASecondModerator(
       final InfractionPenalty penalty, final boolean expected) {
     assertThat(penalty.needsConfirmation()).isEqualTo(expected);
   }

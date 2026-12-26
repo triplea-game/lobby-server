@@ -211,14 +211,14 @@ class FetchPlayerInfoModuleTest {
         playerSummaryForModerator.getPenalties(),
         is(
             List.of(
-                Penalty.builder().level(InfractionLevel.NUISANCE).description("1 day ban").build(),
+                Penalty.builder().level(InfractionLevel.NUISANCE).description("2 day ban").build(),
                 Penalty.builder()
                     .level(InfractionLevel.HOSTILE)
-                    .description("1 week ban (1 day until a second moderator confirms it)")
+                    .description("1 week ban (2 days until a second moderator confirms it)")
                     .build(),
                 Penalty.builder()
                     .level(InfractionLevel.OUT)
-                    .description("permanent ban (1 day until a second moderator confirms it)")
+                    .description("1 year ban (2 days until a second moderator confirms it)")
                     .build())));
   }
 }
