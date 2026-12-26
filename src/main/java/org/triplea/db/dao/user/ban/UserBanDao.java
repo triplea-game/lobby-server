@@ -31,8 +31,6 @@ public class UserBanDao {
                         b.date_created,
                         b.level,
                         b.reason,
-                        case when b.ban_expiry > now() then b.unconfirmed_expiry end
-                          as unconfirmed_expiry,
                         m.username as moderator_name
                       from banned_user b
                       left join lobby_user m on m.id = b.moderator_id
@@ -161,41 +159,14 @@ public class UserBanDao {
                   """
                   insert into banned_user
                     (public_id, username, system_id, ip, level, reason, moderator_id,
-                     ban_expiry, unconfirmed_expiry)
+                     ban_expiry)
                   values
                     (:banId, :username, :systemId, :ip::inet, :level, :reason, :moderatorId,
-                     now() + :banMinutes * '1 minute'::interval,
-                     now() + :unconfirmedBanMinutes::bigint * '1 minute'::interval)
+                     now() + :banMinutes * '1 minute'::interval)
                   """)
               .bindBean(infraction)
               .execute();
           return true;
         });
-  }
-
-  /**
-   * Gives a ban its full length. Only works while the player is still banned, and not for the
-   * moderator who recorded the infraction.
-   *
-   * @return The name of the banned player, or empty if the ban can't be confirmed.
-   */
-  public Optional<String> confirmBan(String banId, int moderatorId) {
-    return jdbi.withHandle(
-        handle ->
-            handle
-                .createQuery(
-                    """
-                    update banned_user
-                      set ban_expiry = unconfirmed_expiry, unconfirmed_expiry = null
-                      where public_id = :banId
-                        and unconfirmed_expiry is not null
-                        and ban_expiry > now()
-                        and moderator_id <> :moderatorId
-                      returning username
-                    """)
-                .bind("banId", banId)
-                .bind("moderatorId", moderatorId)
-                .mapTo(String.class)
-                .findOne());
   }
 }

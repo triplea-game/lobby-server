@@ -28,8 +28,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.triplea.db.dao.user.ban.BanLookupRecord;
 import org.triplea.db.dao.user.ban.UserBanDao;
 import org.triplea.http.client.lobby.login.LobbyLoginResponse;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.lobby.server.LobbyHeaders;
+import org.triplea.modules.moderation.ban.user.InfractionLevel;
 
 @SuppressWarnings("SameParameterValue")
 @ExtendWith(MockitoExtension.class)

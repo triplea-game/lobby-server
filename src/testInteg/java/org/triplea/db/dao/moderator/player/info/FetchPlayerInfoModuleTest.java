@@ -34,14 +34,13 @@ import org.triplea.db.dao.user.ban.UserBanDao;
 import org.triplea.db.dao.user.history.PlayerHistoryDao;
 import org.triplea.db.dao.user.history.PlayerHistoryRecord;
 import org.triplea.domain.data.UserName;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.PlayerSummary.Alias;
 import org.triplea.http.client.lobby.moderator.PlayerSummary.BanInformation;
-import org.triplea.http.client.lobby.moderator.PlayerSummary.Penalty;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatParticipant;
 import org.triplea.modules.chat.ChatterSession;
 import org.triplea.modules.chat.Chatters;
 import org.triplea.modules.game.listing.GameListing;
+import org.triplea.modules.moderation.ban.user.InfractionLevel;
 import org.triplea.web.socket.WebSocketSession;
 
 @ExtendWith(MockitoExtension.class)
@@ -208,17 +207,9 @@ class FetchPlayerInfoModuleTest {
     assertThat(playerSummaryForModerator.getInfractions(), hasSize(1));
     assertThat(playerSummaryForModerator.getInfractions().get(0).getReason(), is("spam"));
     assertThat(
-        playerSummaryForModerator.getPenalties(),
-        is(
-            List.of(
-                Penalty.builder().level(InfractionLevel.NUISANCE).description("2 day ban").build(),
-                Penalty.builder()
-                    .level(InfractionLevel.HOSTILE)
-                    .description("1 week ban (2 days until a second moderator confirms it)")
-                    .build(),
-                Penalty.builder()
-                    .level(InfractionLevel.OUT)
-                    .description("1 year ban (2 days until a second moderator confirms it)")
-                    .build())));
+        playerSummaryForModerator.getPenalties().stream()
+            .map(penalty -> penalty.getLevel() + ": " + penalty.getPenalty())
+            .toList(),
+        is(List.of("NUISANCE: 2 day ban", "HOSTILE: 1 week ban", "OUT: 1 year ban")));
   }
 }

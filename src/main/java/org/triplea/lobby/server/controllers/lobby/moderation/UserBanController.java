@@ -122,13 +122,4 @@ public class UserBanController extends HttpController {
         bannedUsersService.recordInfraction(user(sc).getUserIdOrThrow(), request);
     return Response.status(recorded ? Response.Status.OK : Response.Status.CONFLICT).build();
   }
-
-  /** Returns 400 if the ban isn't waiting for confirmation by this moderator. */
-  @POST
-  @Path(ServerPaths.CONFIRM_USER_BAN_PATH)
-  public Response confirmUserBan(@Context final SecurityContext sc, final String banId) {
-    Preconditions.checkArgument(banId != null);
-    final boolean confirmed = bannedUsersService.confirmBan(user(sc).getUserIdOrThrow(), banId);
-    return Response.status(confirmed ? 200 : 400).build();
-  }
 }

@@ -7,7 +7,6 @@ import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.triplea.db.dao.user.ban.InfractionRecord;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.PlayerSummary.Penalty;
 
 /**
@@ -49,8 +48,9 @@ public enum InfractionPenalty {
         .map(
             level ->
                 Penalty.builder()
-                    .level(level)
-                    .description(of(level, dates, Instant.now()).describeToModerator())
+                    .level(level.name())
+                    .examples(level.getExamples())
+                    .penalty(of(level, dates, Instant.now()).label)
                     .build())
         .toList();
   }
@@ -70,14 +70,5 @@ public enum InfractionPenalty {
 
   public boolean isMute() {
     return this == MUTE;
-  }
-
-  /** Whether the ban is only two days long until a second moderator confirms it. */
-  public boolean needsConfirmation() {
-    return compareTo(TWO_DAYS) > 0;
-  }
-
-  private String describeToModerator() {
-    return needsConfirmation() ? label + " (2 days until a second moderator confirms it)" : label;
   }
 }

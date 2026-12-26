@@ -9,7 +9,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 
 class InfractionPenaltyTest {
   private static final Instant NOW = Instant.parse("2026-08-01T12:00:00Z");
@@ -66,18 +65,5 @@ class InfractionPenaltyTest {
 
     assertThat(InfractionPenalty.of(InfractionLevel.NUISANCE, yesterday, NOW))
         .isEqualTo(InfractionPenalty.TWO_DAYS);
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "MUTE, false",
-    "TWO_DAYS, false",
-    "ONE_WEEK, true",
-    "ONE_MONTH, true",
-    "ONE_YEAR, true"
-  })
-  void onlyBansOfMoreThanTwoDaysNeedASecondModerator(
-      final InfractionPenalty penalty, final boolean expected) {
-    assertThat(penalty.needsConfirmation()).isEqualTo(expected);
   }
 }

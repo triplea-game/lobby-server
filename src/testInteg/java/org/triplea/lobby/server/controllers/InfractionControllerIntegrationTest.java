@@ -9,7 +9,6 @@ import java.util.Map;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.PlayerSummary;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanData;
 import org.triplea.lobby.server.ControllerIntegrationTest;
@@ -20,7 +19,6 @@ import org.triplea.lobby.server.LobbyHttpClientHelper;
 class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
   private static final String RECORD_INFRACTION_PATH = "/lobby/moderator/record-infraction";
   private static final String FETCH_INFRACTIONS_PATH = "/lobby/moderator-toolbox/fetch-infractions";
-  private static final String CONFIRM_USER_BAN_PATH = "/lobby/moderator-toolbox/confirm-user-ban";
   private static final String GET_USER_BANS_PATH = "/lobby/moderator-toolbox/get-user-bans";
 
   private LobbyHttpClientHelper client;
@@ -55,8 +53,7 @@ class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
         NOT_MODERATORS,
         apiKey -> new LobbyHttpClientHelper(localhost, apiKey),
         c -> c.post(RECORD_INFRACTION_PATH, nuisance("spam", 0)),
-        c -> c.post(FETCH_INFRACTIONS_PATH, "system-id"),
-        c -> c.post(CONFIRM_USER_BAN_PATH, "ban-id"));
+        c -> c.post(FETCH_INFRACTIONS_PATH, "system-id"));
   }
 
   @Test
@@ -67,7 +64,7 @@ class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
         .anySatisfy(
             ban -> {
               assertThat(ban.getUsername()).isEqualTo("anonymous");
-              assertThat(ban.getLevel()).isEqualTo(InfractionLevel.NUISANCE);
+              assertThat(ban.getLevel()).isEqualTo("NUISANCE");
               assertThat(ban.getReason()).isEqualTo("spam");
               assertThat(ban.getModeratorName()).isEqualTo("mod");
             });
@@ -116,10 +113,5 @@ class InfractionControllerIntegrationTest extends ControllerIntegrationTest {
             client.post(
                 RECORD_INFRACTION_PATH,
                 Map.of("playerChatId", "chatter-chat-id4", "level", "EVIL", "reason", "spam")));
-  }
-
-  @Test
-  void confirmingAnUnknownBanIsABadRequest() {
-    assertStatus(400, () -> client.post(CONFIRM_USER_BAN_PATH, "no-such-ban"));
   }
 }
