@@ -25,6 +25,7 @@ import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanParams;
 import org.triplea.lobby.server.HttpController;
 import org.triplea.modules.chat.Chatters;
+import org.triplea.modules.moderation.ban.user.InfractionForumRecord;
 import org.triplea.modules.moderation.ban.user.UserBanService;
 import org.triplea.server.qualifier.GameConnections;
 import org.triplea.server.qualifier.PlayerConnections;
@@ -40,6 +41,7 @@ public class UserBanController extends HttpController {
 
   @Inject Jdbi jdbi;
   @Inject Chatters chatters;
+  @Inject InfractionForumRecord forumRecord;
 
   @Inject @PlayerConnections WebSocketMessagingBus chatMessagingBus;
 
@@ -55,6 +57,7 @@ public class UserBanController extends HttpController {
             .chatters(chatters)
             .chatMessagingBus(chatMessagingBus)
             .gameMessagingBus(gameMessagingBus)
+            .forumRecord(forumRecord)
             .build();
   }
 

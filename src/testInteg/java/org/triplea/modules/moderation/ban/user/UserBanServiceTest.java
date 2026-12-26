@@ -4,6 +4,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -88,7 +89,8 @@ class UserBanServiceTest {
             chatters,
             apiKeyDaoWrapper,
             chatMessagingBus,
-            gameMessagingBus);
+            gameMessagingBus,
+            mock(InfractionForumRecord.class));
   }
 
   @Test
@@ -132,7 +134,8 @@ class UserBanServiceTest {
       when(userBanDao.removeBan(BAN_ID))
           .thenReturn(
               Optional.of(
-                  new RemovedBanRecord(USERNAME, "99.99.0.99", Instant.now(), Instant.now())));
+                  new RemovedBanRecord(
+                      USERNAME, "99.99.0.99", Instant.now(), Instant.now(), null)));
 
       final boolean result = bannedUsersService.removeUserBan(MODERATOR_ID, BAN_ID);
 

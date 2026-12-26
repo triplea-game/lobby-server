@@ -2,6 +2,7 @@ package org.triplea.db.dao.user.ban;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -91,7 +92,7 @@ public class UserBanDao {
                     """
                     delete from banned_user
                       where public_id = :banId
-                      returning username, ip, ban_expiry, date_created
+                      returning username, ip, ban_expiry, date_created, forum_topic_id
                     """)
                 .bind("banId", banId)
                 .map(ConstructorMapper.of(RemovedBanRecord.class))
@@ -168,5 +169,63 @@ public class UserBanDao {
               .execute();
           return true;
         });
+  }
+
+  /** The infractions of the last week that the forum has no topic about, oldest first. */
+  public List<InfractionToPostRecord> lookupInfractionsToPost() {
+    return jdbi.withHandle(
+        handle ->
+            handle
+                .createQuery(
+                    """
+                    select b.public_id, b.username, b.system_id, b.level, b.reason, b.ban_expiry,
+                        b.date_created, m.username as moderator_name
+                      from banned_user b
+                      join lobby_user m on m.id = b.moderator_id
+                      where b.level is not null
+                        and b.forum_topic_id is null
+                        and b.date_created > now() - '7 day'::interval
+                      order by b.date_created
+                    """)
+                .map(ConstructorMapper.of(InfractionToPostRecord.class))
+                .list());
+  }
+
+  public void setForumTopic(String banId, int topicId) {
+    jdbi.useHandle(
+        handle ->
+            handle.execute(
+                "update banned_user set forum_topic_id = ? where public_id = ?", topicId, banId));
+  }
+
+  public String lookupModeratorName(int moderatorId) {
+    return jdbi.withHandle(
+        handle ->
+            handle
+                .createQuery("select username from lobby_user where id = :moderatorId")
+                .bind("moderatorId", moderatorId)
+                .mapTo(String.class)
+                .one());
+  }
+
+  /** The last 20 lines of lobby chat in the hour before, oldest first. */
+  public List<String> lookupChatBefore(Instant time) {
+    return jdbi.withHandle(
+        handle ->
+            handle
+                .createQuery(
+                    """
+                    select line from (
+                      select date, to_char(date, 'HH24:MI') || ' ' || username || ': ' || message as line
+                        from lobby_chat_history
+                        where date between :time::timestamptz - '1 hour'::interval and :time::timestamptz
+                        order by date desc
+                        limit 20
+                    ) last_lines
+                    order by date
+                    """)
+                .bind("time", time)
+                .mapTo(String.class)
+                .list());
   }
 }

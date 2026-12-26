@@ -46,13 +46,15 @@ public class UserBanService {
   private final PlayerApiKeyDaoWrapper apiKeyDaoWrapper;
   private final WebSocketMessagingBus chatMessagingBus;
   private final WebSocketMessagingBus gameMessagingBus;
+  private final InfractionForumRecord forumRecord;
 
   @Builder
   public UserBanService(
       final Jdbi jdbi,
       final Chatters chatters,
       final WebSocketMessagingBus chatMessagingBus,
-      final WebSocketMessagingBus gameMessagingBus) {
+      final WebSocketMessagingBus gameMessagingBus,
+      final InfractionForumRecord forumRecord) {
     moderatorAuditHistoryDao = new ModeratorAuditHistoryDao(jdbi);
     userBanDao = new UserBanDao(jdbi);
     publicIdSupplier = () -> UUID.randomUUID().toString();
@@ -60,6 +62,7 @@ public class UserBanService {
     this.apiKeyDaoWrapper = PlayerApiKeyDaoWrapper.build(jdbi);
     this.chatMessagingBus = chatMessagingBus;
     this.gameMessagingBus = gameMessagingBus;
+    this.forumRecord = forumRecord;
   }
 
   public List<UserBanData> getBannedUsers() {
@@ -97,6 +100,7 @@ public class UserBanService {
             .actionTarget(removedBan.username())
             .moderatorUserId(moderatorId)
             .build());
+    forumRecord.postRemoval(removedBan.forumTopicId(), moderatorId);
     return true;
   }
 
@@ -160,6 +164,7 @@ public class UserBanService {
             .actionName(ModeratorAuditHistoryDao.AuditAction.RECORD_INFRACTION)
             .actionTarget(infraction.getUsername())
             .build());
+    forumRecord.postNewInfractions();
     return true;
   }
 

@@ -8,6 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.triplea.db.dao.user.ban.InfractionRecord;
 import org.triplea.http.client.lobby.moderator.PlayerSummary.Penalty;
+import org.triplea.lobby.server.access.authorization.BanDurationFormatter;
 
 /**
  * The penalties for infractions, mildest first. Each level of infraction starts on its own step,
@@ -66,6 +67,19 @@ public enum InfractionPenalty {
     }
     final boolean isPartOfLastInfraction = now.isBefore(windowEnd);
     return isPartOfLastInfraction ? count - 1 : count;
+  }
+
+  /**
+   * The words for the penalty of a stored infraction.
+   *
+   * @param ban Zero if the penalty was a mute.
+   */
+  static String describe(final Duration ban) {
+    return Arrays.stream(values())
+        .filter(penalty -> penalty.isMute() ? ban.isZero() : ban.equals(penalty.duration))
+        .map(penalty -> penalty.label)
+        .findAny()
+        .orElseGet(() -> BanDurationFormatter.formatBanMinutes(ban.toMinutes()) + " ban");
   }
 
   public boolean isMute() {
