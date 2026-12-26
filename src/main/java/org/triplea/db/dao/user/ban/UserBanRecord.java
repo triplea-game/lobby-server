@@ -1,9 +1,11 @@
 package org.triplea.db.dao.user.ban;
 
 import java.time.Instant;
+import javax.annotation.Nullable;
 import lombok.Builder;
 import lombok.Getter;
 import org.jdbi.v3.core.mapper.reflect.ColumnName;
+import org.triplea.http.client.lobby.moderator.InfractionLevel;
 
 /**
  * Return data when querying about user bans. The public ban id is for public reference, this is a
@@ -19,6 +21,10 @@ public class UserBanRecord {
   private final String ip;
   private final Instant banExpiry;
   private final Instant dateCreated;
+  @Nullable private final InfractionLevel level;
+  @Nullable private final String reason;
+  @Nullable private final Instant unconfirmedExpiry;
+  @Nullable private final String moderatorName;
 
   @Builder
   public UserBanRecord(
@@ -27,12 +33,20 @@ public class UserBanRecord {
       @ColumnName("system_id") final String systemId,
       @ColumnName("ip") final String ip,
       @ColumnName("ban_expiry") final Instant banExpiry,
-      @ColumnName("date_created") final Instant dateCreated) {
+      @ColumnName("date_created") final Instant dateCreated,
+      @ColumnName("level") @Nullable final InfractionLevel level,
+      @ColumnName("reason") @Nullable final String reason,
+      @ColumnName("unconfirmed_expiry") @Nullable final Instant unconfirmedExpiry,
+      @ColumnName("moderator_name") @Nullable final String moderatorName) {
     this.publicBanId = publicBanId;
     this.username = username;
     this.systemId = systemId;
     this.ip = ip;
     this.banExpiry = banExpiry;
     this.dateCreated = dateCreated;
+    this.level = level;
+    this.reason = reason;
+    this.unconfirmedExpiry = unconfirmedExpiry;
+    this.moderatorName = moderatorName;
   }
 }
