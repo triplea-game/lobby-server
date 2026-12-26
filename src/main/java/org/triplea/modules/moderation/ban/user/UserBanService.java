@@ -22,7 +22,6 @@ import org.triplea.db.dao.user.ban.RemovedBanRecord;
 import org.triplea.db.dao.user.ban.UserBanDao;
 import org.triplea.domain.data.UserName;
 import org.triplea.http.client.lobby.moderator.BanPlayerRequest;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.PlayerSummary;
 import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanData;
@@ -74,13 +73,9 @@ public class UserBanService {
                     .ip(daoData.getIp())
                     .banDate(daoData.getDateCreated().toEpochMilli())
                     .banExpiry(daoData.getBanExpiry().toEpochMilli())
-                    .level(daoData.getLevel())
+                    .level(Optional.ofNullable(daoData.getLevel()).map(Enum::name).orElse(null))
                     .reason(daoData.getReason())
                     .moderatorName(daoData.getModeratorName())
-                    .banExpiryIfConfirmed(
-                        Optional.ofNullable(daoData.getUnconfirmedExpiry())
-                            .map(Instant::toEpochMilli)
-                            .orElse(null))
                     .build())
         .collect(Collectors.toList());
   }
@@ -122,6 +117,7 @@ public class UserBanService {
    *     nothing happens to the player then.
    */
   public boolean recordInfraction(final int moderatorId, final RecordInfractionRequest request) {
+    final InfractionLevel level = InfractionLevel.valueOf(request.getLevel());
     final PlayerIdentifiersByApiKeyLookup player = identifyPlayer(request);
     final List<Instant> earlierInfractions =
         userBanDao.lookupInfractions(player.getSystemId().getValue()).stream()
@@ -132,33 +128,29 @@ public class UserBanService {
     }
 
     final InfractionPenalty penalty =
-        InfractionPenalty.of(request.getLevel(), earlierInfractions, Instant.now());
-    final InfractionPenalty penaltyForNow =
-        penalty.needsConfirmation() ? InfractionPenalty.TWO_DAYS : penalty;
+        InfractionPenalty.of(level, earlierInfractions, Instant.now());
     final NewInfraction infraction =
         NewInfraction.builder()
             .banId(publicIdSupplier.get())
             .username(player.getUserName().getValue())
             .systemId(player.getSystemId().getValue())
             .ip(player.getIp())
-            .level(request.getLevel())
+            .level(level)
             .reason(request.getReason())
             .moderatorId(moderatorId)
-            .banMinutes(penaltyForNow.isMute() ? 0 : penaltyForNow.getDuration().toMinutes())
-            .unconfirmedBanMinutes(
-                penalty.needsConfirmation() ? penalty.getDuration().toMinutes() : null)
+            .banMinutes(penalty.isMute() ? 0 : penalty.getDuration().toMinutes())
             .build();
     if (!userBanDao.addInfraction(infraction, request.getKnownInfractionCount())) {
       return false;
     }
 
-    if (penaltyForNow.isMute()) {
-      mutePlayer(infraction, penaltyForNow.getDuration().toMinutes());
+    if (penalty.isMute()) {
+      mutePlayer(infraction, penalty.getDuration().toMinutes());
     } else {
       removeFromLobby(infraction);
     }
     // Being dropped by a game host ends the game for everybody in it.
-    if (request.getLevel() == InfractionLevel.OUT) {
+    if (level == InfractionLevel.OUT) {
       gameMessagingBus.broadcastMessage(new PlayerBannedMessage(infraction.getIp()));
     }
 
@@ -211,25 +203,6 @@ public class UserBanService {
                   "%s violated lobby rules and was banned for %s",
                   infraction.getUsername(), duration)));
     }
-  }
-
-  /**
-   * Gives a ban its full length, on behalf of a second moderator.
-   *
-   * @return False if the ban isn't waiting for confirmation by this moderator.
-   */
-  public boolean confirmBan(final int moderatorId, final String banId) {
-    final String username = userBanDao.confirmBan(banId, moderatorId).orElse(null);
-    if (username == null) {
-      return false;
-    }
-    moderatorAuditHistoryDao.addAuditRecord(
-        ModeratorAuditHistoryDao.AuditArgs.builder()
-            .moderatorUserId(moderatorId)
-            .actionName(ModeratorAuditHistoryDao.AuditAction.CONFIRM_USER_BAN)
-            .actionTarget(username)
-            .build());
-    return true;
   }
 
   public void banUser(final int moderatorId, final BanPlayerRequest banPlayerRequest) {

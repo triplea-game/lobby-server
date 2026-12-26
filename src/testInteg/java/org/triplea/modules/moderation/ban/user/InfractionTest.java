@@ -27,7 +27,6 @@ import org.mockito.ArgumentCaptor;
 import org.triplea.IntegTestExtension;
 import org.triplea.db.dao.user.ban.NewInfraction;
 import org.triplea.db.dao.user.ban.UserBanDao;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanData;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatParticipant;
@@ -47,7 +46,6 @@ class InfractionTest {
   private static final String SYSTEM_ID = "system-id4";
   private static final String IP = "127.0.0.1";
   private static final int MODERATOR = 5001;
-  private static final int SECOND_MODERATOR = 5002;
 
   @Inject Jdbi jdbi;
 
@@ -89,7 +87,7 @@ class InfractionTest {
         MODERATOR,
         RecordInfractionRequest.builder()
             .playerChatId(PLAYER_CHAT_ID)
-            .level(level)
+            .level(level.name())
             .reason("the reason")
             .knownInfractionCount(knownInfractionCount)
             .build());
@@ -102,9 +100,7 @@ class InfractionTest {
             handle.execute(
                 "update banned_user set "
                     + " date_created = date_created - ? * '1 day'::interval,"
-                    + " ban_expiry = ban_expiry - ? * '1 day'::interval,"
-                    + " unconfirmed_expiry = unconfirmed_expiry - ? * '1 day'::interval",
-                days,
+                    + " ban_expiry = ban_expiry - ? * '1 day'::interval",
                 days,
                 days));
   }
@@ -152,7 +148,7 @@ class InfractionTest {
             .username("anonymous")
             .systemId(SYSTEM_ID)
             .ip(IP)
-            .level(InfractionLevel.NUISANCE)
+            .level("NUISANCE")
             .reason("the reason")
             .knownInfractionCount(1)
             .build();
@@ -261,7 +257,7 @@ class InfractionTest {
             .ip(IP)
             .level(InfractionLevel.HOSTILE)
             .reason("the reason")
-            .moderatorId(SECOND_MODERATOR)
+            .moderatorId(MODERATOR)
             .banMinutes(5)
             .build();
 
@@ -271,46 +267,13 @@ class InfractionTest {
   }
 
   @Test
-  void longBanLastsTwoDaysUntilConfirmed() {
+  void outBansForAYearAtOnce() {
     record(InfractionLevel.OUT, 0);
-
-    assertThat(timeLeftOfBan().toDays()).isEqualTo(2);
-    final UserBanData ban = service.getBannedUsers().get(0);
-    assertThat(ban.getBanExpiryIfConfirmed()).isGreaterThan(ban.getBanExpiry());
-    assertThat(ban.getModeratorName()).isEqualTo("mod");
-    assertThat(ban.getLevel()).isEqualTo(InfractionLevel.OUT);
-  }
-
-  @Test
-  void anotherModeratorConfirmsALongBan() {
-    record(InfractionLevel.OUT, 0);
-    final String banId = service.getBannedUsers().get(0).getBanId();
-
-    assertThat(service.confirmBan(SECOND_MODERATOR, banId)).isTrue();
 
     assertThat(timeLeftOfBan().toDays()).isEqualTo(365);
-    assertThat(service.getBannedUsers().get(0).getBanExpiryIfConfirmed()).isNull();
-  }
-
-  @Test
-  void moderatorCannotConfirmTheirOwnBan() {
-    record(InfractionLevel.OUT, 0);
-
-    assertThat(service.confirmBan(MODERATOR, service.getBannedUsers().get(0).getBanId())).isFalse();
-
-    assertThat(timeLeftOfBan().toDays()).isEqualTo(2);
-  }
-
-  @Test
-  void banCannotBeConfirmedOnceTheTwoDaysAreOver() {
-    record(InfractionLevel.OUT, 0);
-    daysPass(3);
-
-    assertThat(service.confirmBan(SECOND_MODERATOR, service.getBannedUsers().get(0).getBanId()))
-        .isFalse();
-
-    assertThat(service.getBannedUsers().get(0).getBanExpiryIfConfirmed()).isNull();
-    assertThat(userBanDao.lookupBan(IP, SYSTEM_ID)).isEmpty();
+    final UserBanData ban = service.getBannedUsers().get(0);
+    assertThat(ban.getModeratorName()).isEqualTo("mod");
+    assertThat(ban.getLevel()).isEqualTo("OUT");
   }
 
   @Test

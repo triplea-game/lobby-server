@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import org.jdbi.v3.core.mapper.reflect.ColumnName;
-import org.triplea.http.client.lobby.moderator.InfractionLevel;
+import org.triplea.modules.moderation.ban.user.InfractionLevel;
 
 /**
  * Lookup record to determine if a player is banned. If so, gives enough information to inform the
