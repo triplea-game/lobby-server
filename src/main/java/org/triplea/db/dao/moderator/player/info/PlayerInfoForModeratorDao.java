@@ -57,8 +57,8 @@ public class PlayerInfoForModeratorDao {
                         + "    ban_expiry"
                         + "  from banned_user"
                         + "  where "
-                        + "    ip = :ip::inet"
-                        + "    or system_id = :systemId"
+                        + "    (ip = :ip::inet or system_id = :systemId)"
+                        + "    and (level is null or ban_expiry > date_created)"
                         + "  order by ban_expiry desc")
                 .bind("systemId", systemId)
                 .bind("ip", ip)

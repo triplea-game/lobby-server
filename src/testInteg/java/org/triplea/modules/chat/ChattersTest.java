@@ -351,4 +351,11 @@ class ChattersTest {
       verify(messageBroadcaster).accept(any(), any(MessageEnvelope.class));
     }
   }
+
+  @Test
+  void closeReasonIsCutToTheBytesTheProtocolAllows() {
+    assertThat(Chatters.truncateToCloseReason("short"), is("short"));
+    assertThat(Chatters.truncateToCloseReason("x".repeat(200)), is("x".repeat(123)));
+    assertThat(Chatters.truncateToCloseReason("é".repeat(100)), is("é".repeat(61)));
+  }
 }

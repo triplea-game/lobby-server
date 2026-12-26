@@ -109,26 +109,20 @@ class UserBanDaoTest {
   }
 
   @Nested
-  @DataSet(value = "user_ban/lookup_username_by_ban_id.yml", useSequenceFiltering = false)
-  class LookupUsernameByBanId {
-    @Test
-    void banIdFound() {
-      assertThat(userBanDao.lookupUsernameByBanId("public-id"), isPresentAndIs("username"));
-    }
-
-    @Test
-    void banIdNotFound() {
-      assertThat(userBanDao.lookupUsernameByBanId("DNE"), isEmpty());
-    }
-  }
-
-  @Nested
   class AddAndRemoveBan {
     @Test
     @DataSet(value = "user_ban/remove_ban_before.yml", useSequenceFiltering = false)
     @ExpectedDataSet("user_ban/remove_ban_after.yml")
     void removeBan() {
-      userBanDao.removeBan("public-id");
+      assertThat(
+          userBanDao.removeBan("public-id"),
+          isPresentAndIs(new RemovedBanRecord("username", "127.0.0.3")));
+    }
+
+    @Test
+    @DataSet(value = "user_ban/remove_ban_before.yml", useSequenceFiltering = false)
+    void removeUnknownBan() {
+      assertThat(userBanDao.removeBan("DNE"), isEmpty());
     }
 
     @Test

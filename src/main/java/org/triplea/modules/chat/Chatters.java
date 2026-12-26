@@ -3,11 +3,11 @@ package org.triplea.modules.chat;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.websocket.CloseReason;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -20,15 +20,18 @@ import org.triplea.domain.data.UserName;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatEventReceivedMessage;
 import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatParticipant;
 import org.triplea.web.socket.MessageBroadcaster;
+import org.triplea.web.socket.MessageSender;
 import org.triplea.web.socket.WebSocketSession;
 
 /** Keeps the current list of ChatParticipants and maps them to their websocket session. */
 @AllArgsConstructor
 public class Chatters {
+  private static final int MAX_CLOSE_REASON_BYTES = 123;
+
   @Getter(value = AccessLevel.PACKAGE, onMethod_ = @VisibleForTesting)
   private final Map<String, ChatterSession> participants = new ConcurrentHashMap<>();
 
-  private final Map<InetAddress, Instant> playerMutes = new HashMap<>();
+  private final Map<InetAddress, Instant> playerMutes = new ConcurrentHashMap<>();
 
   public static Chatters build() {
     return new Chatters();
@@ -101,11 +104,31 @@ public class Chatters {
 
   private void disconnectSession(
       final Collection<WebSocketSession> sessions, final String disconnectMessage) {
+    final CloseReason closeReason =
+        new CloseReason(
+            CloseReason.CloseCodes.NORMAL_CLOSURE, truncateToCloseReason(disconnectMessage));
     // Do session disconnects as its own step to avoid concurrent modification.
-    sessions.forEach(
-        session ->
-            session.close(
-                new CloseReason(CloseReason.CloseCodes.NORMAL_CLOSURE, disconnectMessage)));
+    sessions.forEach(session -> session.close(closeReason));
+  }
+
+  /** The websocket protocol allows no longer close reason, and CloseReason throws if it is. */
+  @VisibleForTesting
+  static String truncateToCloseReason(final String message) {
+    String truncated = message;
+    while (truncated.getBytes(StandardCharsets.UTF_8).length > MAX_CLOSE_REASON_BYTES) {
+      truncated = truncated.substring(0, truncated.length() - 1);
+    }
+    return truncated;
+  }
+
+  /** Shows a message in the chat window of just one player. */
+  public void sendToPlayer(final String playerChatId, final String message) {
+    lookupPlayerByChatId(playerChatId)
+        .map(ChatterSession::getSession)
+        .ifPresent(
+            session ->
+                new MessageSender()
+                    .accept(session, new ChatEventReceivedMessage(message).toEnvelope()));
   }
 
   /**
@@ -164,6 +187,10 @@ public class Chatters {
                   muteMinutes,
                   messageBroadcaster);
             });
+  }
+
+  public void unmuteIp(final InetAddress ip) {
+    playerMutes.remove(ip);
   }
 
   private void muteIpAddress(final InetAddress ip, final long muteMinutes, final Clock clock) {
