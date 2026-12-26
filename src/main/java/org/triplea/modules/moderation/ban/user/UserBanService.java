@@ -2,6 +2,7 @@ package org.triplea.modules.moderation.ban.user;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.net.InetAddresses;
+import java.net.InetAddress;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -19,8 +20,10 @@ import org.triplea.db.dao.user.ban.InfractionRecord;
 import org.triplea.db.dao.user.ban.NewInfraction;
 import org.triplea.db.dao.user.ban.RemovedBanRecord;
 import org.triplea.db.dao.user.ban.UserBanDao;
+import org.triplea.domain.data.UserName;
 import org.triplea.http.client.lobby.moderator.BanPlayerRequest;
 import org.triplea.http.client.lobby.moderator.InfractionLevel;
+import org.triplea.http.client.lobby.moderator.PlayerSummary;
 import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanData;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanParams;
@@ -98,6 +101,15 @@ public class UserBanService {
     return true;
   }
 
+  /** The infractions of a player who may have left the lobby, and what another one would bring. */
+  public PlayerSummary fetchInfractions(final String systemId) {
+    final List<InfractionRecord> infractions = userBanDao.lookupInfractions(systemId);
+    return PlayerSummary.builder()
+        .infractions(infractions.stream().map(InfractionRecord::toInfraction).toList())
+        .penalties(InfractionPenalty.nextPenalties(infractions))
+        .build();
+  }
+
   /**
    * Records an infraction and punishes the player for it. How hard depends on the level of the
    * infraction and on the player's earlier ones, see {@link InfractionPenalty}.
@@ -106,10 +118,7 @@ public class UserBanService {
    *     nothing happens to the player then.
    */
   public boolean recordInfraction(final int moderatorId, final RecordInfractionRequest request) {
-    final PlayerIdentifiersByApiKeyLookup player =
-        apiKeyDaoWrapper
-            .lookupPlayerByChatId(request.getPlayerChatId())
-            .orElseThrow(() -> new IllegalArgumentException("Player could not be found"));
+    final PlayerIdentifiersByApiKeyLookup player = identifyPlayer(request);
     final List<Instant> earlierInfractions =
         userBanDao.lookupInfractions(player.getSystemId().getValue()).stream()
             .map(InfractionRecord::dateCreated)
@@ -140,7 +149,7 @@ public class UserBanService {
     }
 
     if (penaltyForNow.isMute()) {
-      mutePlayer(request.getPlayerChatId(), infraction, penaltyForNow.getDuration().toMinutes());
+      mutePlayer(infraction, penaltyForNow.getDuration().toMinutes());
     } else {
       removeFromLobby(infraction);
     }
@@ -158,11 +167,23 @@ public class UserBanService {
     return true;
   }
 
-  private void mutePlayer(
-      final String playerChatId, final NewInfraction infraction, final long minutes) {
-    chatters.mutePlayer(playerChatId, minutes);
-    chatters.sendToPlayer(
-        playerChatId,
+  private PlayerIdentifiersByApiKeyLookup identifyPlayer(final RecordInfractionRequest request) {
+    return request.getPlayerChatId() == null
+        ? PlayerIdentifiersByApiKeyLookup.builder()
+            .userName(request.getUsername())
+            .systemId(request.getSystemId())
+            .ip(request.getIp())
+            .build()
+        : apiKeyDaoWrapper
+            .lookupPlayerByChatId(request.getPlayerChatId())
+            .orElseThrow(() -> new IllegalArgumentException("Player could not be found"));
+  }
+
+  private void mutePlayer(final NewInfraction infraction, final long minutes) {
+    final InetAddress ip = InetAddresses.forString(infraction.getIp());
+    chatters.muteIp(ip, UserName.of(infraction.getUsername()), minutes);
+    chatters.sendToIp(
+        ip,
         String.format(
             "You have been muted for %s.  Infraction: %s,  Reason: %s,  Ban-ID: %s",
             BanDurationFormatter.formatBanMinutes(minutes),

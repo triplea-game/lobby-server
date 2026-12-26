@@ -2,10 +2,13 @@ package org.triplea.modules.moderation.ban.user;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import org.triplea.db.dao.user.ban.InfractionRecord;
 import org.triplea.http.client.lobby.moderator.InfractionLevel;
+import org.triplea.http.client.lobby.moderator.PlayerSummary.Penalty;
 
 /**
  * The penalties for infractions, mildest first. Each level of infraction starts on its own step,
@@ -38,6 +41,20 @@ public enum InfractionPenalty {
     };
   }
 
+  /** What another infraction would bring a player, for each level. */
+  public static List<Penalty> nextPenalties(final List<InfractionRecord> earlierInfractions) {
+    final List<Instant> dates =
+        earlierInfractions.stream().map(InfractionRecord::dateCreated).toList();
+    return Arrays.stream(InfractionLevel.values())
+        .map(
+            level ->
+                Penalty.builder()
+                    .level(level)
+                    .description(of(level, dates, Instant.now()).describeToModerator())
+                    .build())
+        .toList();
+  }
+
   private static int countEarlierInfractions(final List<Instant> infractions, final Instant now) {
     int count = 0;
     Instant windowEnd = Instant.MIN;
@@ -60,7 +77,7 @@ public enum InfractionPenalty {
     return compareTo(ONE_DAY) > 0;
   }
 
-  public String describeToModerator() {
+  private String describeToModerator() {
     return needsConfirmation() ? label + " (1 day until a second moderator confirms it)" : label;
   }
 }

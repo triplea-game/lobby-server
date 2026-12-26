@@ -142,6 +142,37 @@ class InfractionTest {
   }
 
   @Test
+  void infractionOfAPlayerWhoLeftCountsAndBans() {
+    record(InfractionLevel.NUISANCE, 0);
+    daysPass(30);
+    chatters.playerLeft(session);
+    final RecordInfractionRequest request =
+        RecordInfractionRequest.builder()
+            .username("anonymous")
+            .systemId(SYSTEM_ID)
+            .ip(IP)
+            .level(InfractionLevel.NUISANCE)
+            .reason("the reason")
+            .knownInfractionCount(1)
+            .build();
+
+    assertThat(service.recordInfraction(MODERATOR, request)).isTrue();
+
+    assertThat(timeLeftOfBan().toDays()).isEqualTo(1);
+    assertThat(service.fetchInfractions(SYSTEM_ID).getInfractions()).hasSize(2);
+  }
+
+  @Test
+  void playerWhoLeftIsStillMutedAfterComingBack() {
+    chatters.playerLeft(session);
+
+    record(InfractionLevel.NUISANCE, 0);
+
+    assertThat(chatters.getPlayerMuteExpiration(InetAddresses.forString(IP))).isPresent();
+    verify(session, never()).sendText(any());
+  }
+
+  @Test
   void removingAMuteLetsThePlayerTalkAgain() {
     record(InfractionLevel.NUISANCE, 0);
 
