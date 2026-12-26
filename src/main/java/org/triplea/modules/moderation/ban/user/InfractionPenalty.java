@@ -17,10 +17,10 @@ import org.triplea.http.client.lobby.moderator.PlayerSummary.Penalty;
 @AllArgsConstructor
 public enum InfractionPenalty {
   MUTE("15 minute mute", Duration.ofMinutes(15)),
-  ONE_DAY("1 day ban", Duration.ofDays(1)),
+  TWO_DAYS("2 day ban", Duration.ofDays(2)),
   ONE_WEEK("1 week ban", Duration.ofDays(7)),
   ONE_MONTH("1 month ban", Duration.ofDays(30)),
-  PERMANENT("permanent ban", Duration.ofDays(36_500));
+  ONE_YEAR("1 year ban", Duration.ofDays(365));
 
   /** Infractions this close together count as one. */
   private static final Duration SAME_INFRACTION_WINDOW = Duration.ofDays(1);
@@ -36,8 +36,8 @@ public enum InfractionPenalty {
     final int stepsUp = countEarlierInfractions(earlierInfractions, now);
     return switch (level) {
       case NUISANCE -> values()[Math.min(MUTE.ordinal() + stepsUp, ONE_MONTH.ordinal())];
-      case HOSTILE -> values()[Math.min(ONE_DAY.ordinal() + stepsUp, PERMANENT.ordinal())];
-      case OUT -> PERMANENT;
+      case HOSTILE -> values()[Math.min(TWO_DAYS.ordinal() + stepsUp, ONE_YEAR.ordinal())];
+      case OUT -> ONE_YEAR;
     };
   }
 
@@ -72,12 +72,12 @@ public enum InfractionPenalty {
     return this == MUTE;
   }
 
-  /** Whether the ban is only one day long until a second moderator confirms it. */
+  /** Whether the ban is only two days long until a second moderator confirms it. */
   public boolean needsConfirmation() {
-    return compareTo(ONE_DAY) > 0;
+    return compareTo(TWO_DAYS) > 0;
   }
 
   private String describeToModerator() {
-    return needsConfirmation() ? label + " (1 day until a second moderator confirms it)" : label;
+    return needsConfirmation() ? label + " (2 days until a second moderator confirms it)" : label;
   }
 }

@@ -134,7 +134,7 @@ public class UserBanService {
     final InfractionPenalty penalty =
         InfractionPenalty.of(request.getLevel(), earlierInfractions, Instant.now());
     final InfractionPenalty penaltyForNow =
-        penalty.needsConfirmation() ? InfractionPenalty.ONE_DAY : penalty;
+        penalty.needsConfirmation() ? InfractionPenalty.TWO_DAYS : penalty;
     final NewInfraction infraction =
         NewInfraction.builder()
             .banId(publicIdSupplier.get())

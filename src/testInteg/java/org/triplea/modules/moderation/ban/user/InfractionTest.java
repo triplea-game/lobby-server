@@ -159,7 +159,7 @@ class InfractionTest {
 
     assertThat(service.recordInfraction(MODERATOR, request)).isTrue();
 
-    assertThat(timeLeftOfBan().toDays()).isEqualTo(1);
+    assertThat(timeLeftOfBan().toDays()).isEqualTo(2);
     assertThat(service.fetchInfractions(SYSTEM_ID).getInfractions()).hasSize(2);
   }
 
@@ -202,7 +202,7 @@ class InfractionTest {
 
     assertThat(record(InfractionLevel.NUISANCE, 1)).isTrue();
 
-    assertThat(timeLeftOfBan().toDays()).isEqualTo(1);
+    assertThat(timeLeftOfBan().toDays()).isEqualTo(2);
   }
 
   @Test
@@ -271,10 +271,10 @@ class InfractionTest {
   }
 
   @Test
-  void longBanLastsOneDayUntilConfirmed() {
+  void longBanLastsTwoDaysUntilConfirmed() {
     record(InfractionLevel.OUT, 0);
 
-    assertThat(timeLeftOfBan().toDays()).isEqualTo(1);
+    assertThat(timeLeftOfBan().toDays()).isEqualTo(2);
     final UserBanData ban = service.getBannedUsers().get(0);
     assertThat(ban.getBanExpiryIfConfirmed()).isGreaterThan(ban.getBanExpiry());
     assertThat(ban.getModeratorName()).isEqualTo("mod");
@@ -288,7 +288,7 @@ class InfractionTest {
 
     assertThat(service.confirmBan(SECOND_MODERATOR, banId)).isTrue();
 
-    assertThat(timeLeftOfBan().toDays()).isGreaterThan(36_000);
+    assertThat(timeLeftOfBan().toDays()).isEqualTo(365);
     assertThat(service.getBannedUsers().get(0).getBanExpiryIfConfirmed()).isNull();
   }
 
@@ -298,13 +298,13 @@ class InfractionTest {
 
     assertThat(service.confirmBan(MODERATOR, service.getBannedUsers().get(0).getBanId())).isFalse();
 
-    assertThat(timeLeftOfBan().toDays()).isEqualTo(1);
+    assertThat(timeLeftOfBan().toDays()).isEqualTo(2);
   }
 
   @Test
-  void banCannotBeConfirmedOnceTheDayIsOver() {
+  void banCannotBeConfirmedOnceTheTwoDaysAreOver() {
     record(InfractionLevel.OUT, 0);
-    daysPass(2);
+    daysPass(3);
 
     assertThat(service.confirmBan(SECOND_MODERATOR, service.getBannedUsers().get(0).getBanId()))
         .isFalse();
