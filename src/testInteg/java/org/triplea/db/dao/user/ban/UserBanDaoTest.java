@@ -116,7 +116,12 @@ class UserBanDaoTest {
     void removeBan() {
       assertThat(
           userBanDao.removeBan("public-id"),
-          isPresentAndIs(new RemovedBanRecord("username", "127.0.0.3")));
+          isPresentAndIs(
+              new RemovedBanRecord(
+                  "username",
+                  "127.0.0.3",
+                  Instant.parse("2100-01-01T23:59:59Z"),
+                  Instant.parse("2020-01-01T23:59:59Z"))));
     }
 
     @Test

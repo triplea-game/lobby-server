@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.triplea.IntegTestExtension;
+import org.triplea.db.dao.user.ban.NewInfraction;
 import org.triplea.db.dao.user.ban.UserBanDao;
 import org.triplea.http.client.lobby.moderator.InfractionLevel;
 import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
@@ -184,6 +185,17 @@ class InfractionTest {
   }
 
   @Test
+  void removingAnOldInfractionKeepsAMuteForSomethingElse() {
+    record(InfractionLevel.NUISANCE, 0);
+    daysPass(30);
+    chatters.mutePlayer(PLAYER_CHAT_ID, 60);
+
+    service.removeUserBan(MODERATOR, service.getBannedUsers().get(0).getBanId());
+
+    assertThat(chatters.getPlayerMuteExpiration(InetAddresses.forString(IP))).isPresent();
+  }
+
+  @Test
   void muteOfLastMonthMakesTheNextNuisanceABan() {
     record(InfractionLevel.NUISANCE, 0);
     daysPass(30);
@@ -237,6 +249,27 @@ class InfractionTest {
     assertThat(userBanDao.lookupInfractions(SYSTEM_ID)).hasSize(1);
   }
 
+  /** Both moderators act so close together that only the check on saving can tell. */
+  @Test
+  void infractionBasedOnAnOutdatedCountIsNotStored() {
+    record(InfractionLevel.HOSTILE, 0);
+    final NewInfraction infraction =
+        NewInfraction.builder()
+            .banId("second-ban")
+            .username("anonymous")
+            .systemId(SYSTEM_ID)
+            .ip(IP)
+            .level(InfractionLevel.HOSTILE)
+            .reason("the reason")
+            .moderatorId(SECOND_MODERATOR)
+            .banMinutes(5)
+            .build();
+
+    assertThat(userBanDao.addInfraction(infraction, 0)).isFalse();
+
+    assertThat(userBanDao.lookupInfractions(SYSTEM_ID)).hasSize(1);
+  }
+
   @Test
   void longBanLastsOneDayUntilConfirmed() {
     record(InfractionLevel.OUT, 0);
@@ -276,6 +309,7 @@ class InfractionTest {
     assertThat(service.confirmBan(SECOND_MODERATOR, service.getBannedUsers().get(0).getBanId()))
         .isFalse();
 
+    assertThat(service.getBannedUsers().get(0).getBanExpiryIfConfirmed()).isNull();
     assertThat(userBanDao.lookupBan(IP, SYSTEM_ID)).isEmpty();
   }
 
