@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.triplea.http.client.lobby.LobbyConstants;
 import org.triplea.http.client.lobby.login.CreateAccountRequest;
 import org.triplea.http.client.lobby.login.CreateAccountResponse;
 import org.triplea.http.client.lobby.login.LobbyLoginResponse;
@@ -79,6 +80,16 @@ public class CreateAccountControllerIntegrationTest extends ControllerIntegratio
     final CreateAccountResponse result = createAccount(USERNAME_1, EMAIL_1, PASSWORD_1);
 
     assertThat(result, is(not(CreateAccountResponse.SUCCESS_RESPONSE)));
+  }
+
+  @Test
+  void createAccountWithLongestAllowedEmail() {
+    final String domain = "@email.com";
+    final String email = "a".repeat(LobbyConstants.EMAIL_MAX_LENGTH - domain.length()) + domain;
+
+    final CreateAccountResponse result = createAccount("long-email", email, PASSWORD);
+
+    assertThat(result, is(CreateAccountResponse.SUCCESS_RESPONSE));
   }
 
   private static String hashPasswordWithSalt(final String password) {
