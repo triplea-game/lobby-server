@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -53,8 +54,6 @@ public class InfractionForumRecord {
     if (token.isPresent() && category.isPresent()) {
       forumClient = Optional.of(new ForumClient(forumUrl, token.get()));
       categoryId = category.get();
-    } else {
-      log.info("Infractions are not posted to the forum, no token or category is configured");
     }
   }
 
@@ -68,7 +67,13 @@ public class InfractionForumRecord {
    * just recorded, but also any that the forum was down for.
    */
   public void postNewInfractions() {
-    forumClient.ifPresent(client -> executor.execute(() -> postNewInfractions(client)));
+    runWithForum(this::postNewInfractions);
+  }
+
+  private void runWithForum(final Consumer<ForumClient> action) {
+    forumClient.ifPresentOrElse(
+        client -> executor.execute(() -> action.accept(client)),
+        () -> log.warn("Not posted to the forum, FORUM_TOKEN or FORUM_CATEGORY_ID is not set"));
   }
 
   private void postNewInfractions(final ForumClient client) {
@@ -101,8 +106,7 @@ public class InfractionForumRecord {
     if (topicId == null || topicId == 0) {
       return;
     }
-    forumClient.ifPresent(
-        client -> executor.execute(() -> replyRemoval(client, topicId, banId, moderatorId)));
+    runWithForum(client -> replyRemoval(client, topicId, banId, moderatorId));
   }
 
   private void replyRemoval(
