@@ -27,6 +27,7 @@ Use `just format` then `just check` to validate the project.
 ## Database
 - No ORM — JDBI fluent API: `jdbi.withHandle(handle -> handle.createQuery(...))`, mapping rows with `ConstructorMapper` / `@ColumnName`
 - Migrations are Flyway `.sql` files in `src/main/resources/db/migration/`; Quarkus runs them at startup
-- Migration naming: `V{major}.{minor}.{patch}__snake_case_description.sql`, minor and patch zero-padded to two digits (e.g. `V2.03.00__drop_support_server_tables.sql`)
+- Migration naming: `V{yyyy}.{MM}.{dd}.{HHmm}__snake_case_description.sql`, the time you create it (e.g. `V2026.12.26.1430__add_some_table.sql`); never rename the older `V2.x` files
+- Migrations can run out of order: never rely on one from another open PR, unless yours is stacked on it
 - Never edit an applied migration (Flyway checksums)
 - Every migration must be backward compatible with the previous release's code (see `database/README.md`): additive only; drop or rename in the release after the code stops using it
