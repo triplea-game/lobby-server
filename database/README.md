@@ -12,7 +12,7 @@ rename something only in the release after the code stopped using it.
 
 Why: rolling back the lobby one release starts the older build against the
 newer schema. Flyway is configured to ignore applied migrations it doesn't know
-('quarkus.flyway.ignore-migration-patterns=*:future'), so the older build boots,
+('quarkus.flyway.ignore-migration-patterns'), so the older build boots,
 and it only works correctly if the schema still has everything it expects.
 
 
@@ -36,4 +36,3 @@ For more information see: [database documentation](/docs/development/database/)
     - EG: adds an admin user with username "test" and password "test"
   -  launches lobby
 - connect to DB with: `./database/connect_to_docker_db.sh`
-
