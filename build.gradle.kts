@@ -88,7 +88,7 @@ spotless {
 }
 
 val quarkusPlatformVersion = "3.37.0"
-val tripleaVersion = "2026-12.16.16133"
+val tripleaVersion = "2026-12.16.16149"
 
 dependencies {
     implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:$quarkusPlatformVersion"))
