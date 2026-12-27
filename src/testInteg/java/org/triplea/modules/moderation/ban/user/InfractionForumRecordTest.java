@@ -192,6 +192,7 @@ class InfractionForumRecordTest {
 
   @Test
   void postThatWaitsForApprovalIsNotRepeated() {
+    forumStatus = 202;
     forumAnswer = "{\"response\": {\"queued\": true}}";
     addInfraction("ban", 60, 0);
     forumRecord.postNewInfractions();
