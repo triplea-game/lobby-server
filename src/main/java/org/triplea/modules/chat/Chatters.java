@@ -50,8 +50,9 @@ public class Chatters {
   /** Adds a session; a player who is already connected keeps the status they have set. */
   public void connectPlayer(final ChatterSession chatterSession) {
     final ChatParticipant newParticipant = chatterSession.getChatParticipant();
-    participantsByName(UserName.of(newParticipant.getUserName()))
+    sessionsByName(UserName.of(newParticipant.getUserName()))
         .findAny()
+        .map(ChatterSession::getChatParticipant)
         .map(ChatParticipant::getStatus)
         .ifPresent(newParticipant::setStatus);
     participants.put(chatterSession.getSession().getId(), chatterSession);
@@ -62,13 +63,12 @@ public class Chatters {
    * with different statuses would make it a matter of chance which one is shown.
    */
   public void updateStatus(final UserName userName, final String status) {
-    participantsByName(userName).forEach(participant -> participant.setStatus(status));
+    sessionsByName(userName).forEach(session -> session.getChatParticipant().setStatus(status));
   }
 
-  private Stream<ChatParticipant> participantsByName(final UserName userName) {
+  private Stream<ChatterSession> sessionsByName(final UserName userName) {
     return participants.values().stream()
-        .map(ChatterSession::getChatParticipant)
-        .filter(participant -> participant.getUserName().equals(userName.getValue()));
+        .filter(session -> session.getChatParticipant().getUserName().equals(userName.getValue()));
   }
 
   public Collection<ChatParticipant> getChatters() {
@@ -85,10 +85,7 @@ public class Chatters {
   }
 
   public boolean isPlayerConnected(final UserName userName) {
-    return participants.values().stream()
-        .map(ChatterSession::getChatParticipant)
-        .map(ChatParticipant::getUserName)
-        .anyMatch(userName::equals);
+    return sessionsByName(userName).findAny().isPresent();
   }
 
   public Collection<WebSocketSession> fetchOpenSessions() {
@@ -109,12 +106,7 @@ public class Chatters {
    */
   public boolean disconnectPlayerByName(final UserName userName, final String disconnectMessage) {
     final Set<WebSocketSession> sessions =
-        participants.values().stream()
-            .filter(
-                chatterSession ->
-                    chatterSession.getChatParticipant().getUserName().equals(userName.toString()))
-            .map(ChatterSession::getSession)
-            .collect(Collectors.toSet());
+        sessionsByName(userName).map(ChatterSession::getSession).collect(Collectors.toSet());
 
     disconnectSession(sessions, disconnectMessage);
     return !sessions.isEmpty();
