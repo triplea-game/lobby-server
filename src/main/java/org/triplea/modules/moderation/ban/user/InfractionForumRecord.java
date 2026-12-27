@@ -108,11 +108,13 @@ public class InfractionForumRecord {
   private void replyRemoval(
       final ForumClient client, final int topicId, final String banId, final int moderatorId) {
     try {
-      client.reply(
-          topicId,
+      final String content =
           String.format(
               "Infraction removed by %s. Ban ID: %s",
-              userBanDao.lookupModeratorName(moderatorId), banId));
+              userBanDao.lookupModeratorName(moderatorId), banId);
+      if (!client.reply(topicId, content)) {
+        log.warn("Topic {} takes no reply that infraction {} was removed", topicId, banId);
+      }
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
     } catch (final Exception e) {

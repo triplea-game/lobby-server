@@ -26,7 +26,8 @@ class ForumClient {
       throws IOException, InterruptedException {
     final HttpResponse<String> response =
         post("/api/v3/topics", Map.of("cid", categoryId, "title", title, "content", content));
-    if (response.statusCode() != 200) {
+    // 202 if the topic waits for approval
+    if (response.statusCode() != 200 && response.statusCode() != 202) {
       throw new IOException("Forum answered with status " + response.statusCode());
     }
     final JsonObject topic =
