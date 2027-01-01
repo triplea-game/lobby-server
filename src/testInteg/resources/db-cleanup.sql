@@ -17,4 +17,3 @@ delete from lobby_user;
 delete from user_role;
 
 delete from error_report_history;
-

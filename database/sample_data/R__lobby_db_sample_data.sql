@@ -80,4 +80,3 @@ values (1000, 'ACTION_1', 'TARGET_1'),
        (1000, 'ACTION_48', 'TARGET_48'),
        (1000, 'ACTION_49', 'TARGET_49'),
        (1000, 'ACTION_50', 'TARGET_50');
-
