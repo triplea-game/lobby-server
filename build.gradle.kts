@@ -1,7 +1,7 @@
 plugins {
     id("java")
-    id("io.freefair.lombok") version "9.5.0"
-    id("com.diffplug.spotless") version "8.8.0"
+    id("io.freefair.lombok") version "9.8.3"
+    id("com.diffplug.spotless") version "8.12.0"
     id("io.quarkus") version "3.37.0"
 }
 
@@ -88,7 +88,7 @@ spotless {
 }
 
 val quarkusPlatformVersion = "3.37.0"
-val tripleaVersion = "2.7.15498"
+val tripleaVersion = "2.7.15622"
 
 dependencies {
     implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:$quarkusPlatformVersion"))
@@ -102,8 +102,8 @@ dependencies {
     implementation("io.quarkus:quarkus-smallrye-health")    // health checks
 
     // JDBI — framework-agnostic, wires against any DataSource
-    implementation("org.jdbi:jdbi3-core:3.53.0")
-    implementation("org.jdbi:jdbi3-sqlobject:3.53.0")
+    implementation("org.jdbi:jdbi3-core:3.56.0")
+    implementation("org.jdbi:jdbi3-sqlobject:3.56.0")
 
     // Utility libraries (no longer pulled in transitively post-DropWizard removal)
     implementation("com.google.guava:guava")
@@ -122,9 +122,9 @@ dependencies {
 
     testImplementation("io.quarkus:quarkus-junit5")         // @QuarkusTest + Dev Services
 
-    testImplementation("org.java-websocket:Java-WebSocket:1.6.0")
+    testImplementation("org.java-websocket:Java-WebSocket:1.6.1")
 
-    testImplementation("com.github.database-rider:rider-junit5:1.43.0")
+    testImplementation("com.github.database-rider:rider-junit5:1.44.0")
     testImplementation("com.github.npathai:hamcrest-optional:2.0.0") {
         exclude(group = "org.hamcrest", module = "hamcrest-core") // 1.3, same classes as hamcrest 2.x
     }
