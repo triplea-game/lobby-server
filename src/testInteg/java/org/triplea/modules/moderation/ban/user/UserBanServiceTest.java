@@ -4,6 +4,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.triplea.db.dao.api.key.PlayerApiKeyDaoWrapper;
 import org.triplea.db.dao.moderator.ModeratorAuditHistoryDao;
+import org.triplea.db.dao.user.ban.RemovedBanRecord;
 import org.triplea.db.dao.user.ban.UserBanDao;
 import org.triplea.db.dao.user.ban.UserBanRecord;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanData;
@@ -87,7 +89,8 @@ class UserBanServiceTest {
             chatters,
             apiKeyDaoWrapper,
             chatMessagingBus,
-            gameMessagingBus);
+            gameMessagingBus,
+            mock(InfractionForumRecord.class));
   }
 
   @Test
@@ -118,7 +121,7 @@ class UserBanServiceTest {
 
     @Test
     void removeUserBanFailureCase() {
-      when(userBanDao.removeBan(BAN_ID)).thenReturn(0);
+      when(userBanDao.removeBan(BAN_ID)).thenReturn(Optional.empty());
 
       final boolean result = bannedUsersService.removeUserBan(MODERATOR_ID, BAN_ID);
 
@@ -128,8 +131,11 @@ class UserBanServiceTest {
 
     @Test
     void removeUserBanSuccessCase() {
-      when(userBanDao.removeBan(BAN_ID)).thenReturn(1);
-      when(userBanDao.lookupUsernameByBanId(BAN_ID)).thenReturn(Optional.of(USERNAME));
+      when(userBanDao.removeBan(BAN_ID))
+          .thenReturn(
+              Optional.of(
+                  new RemovedBanRecord(
+                      USERNAME, "99.99.0.99", Instant.now(), Instant.now(), null)));
 
       final boolean result = bannedUsersService.removeUserBan(MODERATOR_ID, BAN_ID);
 

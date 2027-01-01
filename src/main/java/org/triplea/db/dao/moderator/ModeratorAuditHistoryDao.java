@@ -41,6 +41,7 @@ public class ModeratorAuditHistoryDao {
     DISCONNECT_USER,
     DISCONNECT_GAME,
     REMOTE_SHUTDOWN,
+    RECORD_INFRACTION,
   }
 
   /** Parameters needed when adding an audit record. */

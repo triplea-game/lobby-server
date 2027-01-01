@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.common.net.InetAddresses;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -28,6 +29,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.triplea.db.dao.api.key.PlayerApiKeyDaoWrapper;
 import org.triplea.db.dao.api.key.PlayerIdentifiersByApiKeyLookup;
+import org.triplea.db.dao.user.ban.InfractionRecord;
+import org.triplea.db.dao.user.ban.UserBanDao;
 import org.triplea.db.dao.user.history.PlayerHistoryDao;
 import org.triplea.db.dao.user.history.PlayerHistoryRecord;
 import org.triplea.domain.data.UserName;
@@ -37,6 +40,7 @@ import org.triplea.http.client.lobby.web.socket.messages.envelopes.chat.ChatPart
 import org.triplea.modules.chat.ChatterSession;
 import org.triplea.modules.chat.Chatters;
 import org.triplea.modules.game.listing.GameListing;
+import org.triplea.modules.moderation.ban.user.InfractionLevel;
 import org.triplea.web.socket.WebSocketSession;
 
 @ExtendWith(MockitoExtension.class)
@@ -69,6 +73,7 @@ class FetchPlayerInfoModuleTest {
   @Mock private PlayerApiKeyDaoWrapper apiKeyDaoWrapper;
   @Mock private PlayerInfoForModeratorDao playerInfoForModeratorDao;
   @Mock private PlayerHistoryDao playerHistoryDao;
+  @Mock private UserBanDao userBanDao;
   @Mock private Chatters chatters;
   @Mock private GameListing gameListing;
 
@@ -165,6 +170,11 @@ class FetchPlayerInfoModuleTest {
     when(playerInfoForModeratorDao.lookupPlayerBanRecords(
             GAME_PLAYER_LOOKUP.getSystemId().getValue(), GAME_PLAYER_LOOKUP.getIp()))
         .thenReturn(List.of(PLAYER_BAN_RECORD));
+    when(userBanDao.lookupInfractions(GAME_PLAYER_LOOKUP.getSystemId().getValue()))
+        .thenReturn(
+            List.of(
+                new InfractionRecord(
+                    InfractionLevel.NUISANCE, "spam", Instant.now().minus(Duration.ofDays(30)))));
 
     final var playerSummaryForModerator = fetchPlayerInfoModule.fetchPlayerInfoAsModerator("id");
     assertThat(playerSummaryForModerator.getIp(), is(chatterSession.getIp().toString()));
@@ -193,5 +203,13 @@ class FetchPlayerInfoModuleTest {
                 .ip(PLAYER_ALIAS_RECORD.getIp())
                 .epochMilliDate(PLAYER_ALIAS_RECORD.getDate().toEpochMilli())
                 .build()));
+
+    assertThat(playerSummaryForModerator.getInfractions(), hasSize(1));
+    assertThat(playerSummaryForModerator.getInfractions().get(0).getReason(), is("spam"));
+    assertThat(
+        playerSummaryForModerator.getPenalties().stream()
+            .map(penalty -> penalty.getLevel() + ": " + penalty.getPenalty())
+            .toList(),
+        is(List.of("NUISANCE: 2 day ban", "HOSTILE: 1 week ban", "OUT: 1 year ban")));
   }
 }

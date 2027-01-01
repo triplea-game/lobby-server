@@ -53,6 +53,16 @@ public class RemoteActionsController extends HttpController {
   }
 
   @POST
+  @Path(ServerPaths.REMOVE_FROM_GAMES_PATH)
+  @RolesAllowed(UserRole.MODERATOR)
+  public Response removeFromGames(@Context final SecurityContext sc, final String playerChatId) {
+    Preconditions.checkArgument(playerChatId != null);
+    final boolean removed =
+        remoteActionsModule.removeFromGames(user(sc).getUserIdOrThrow(), playerChatId);
+    return Response.status(removed ? 200 : 400).build();
+  }
+
+  @POST
   @Path(ServerPaths.IS_PLAYER_BANNED_PATH)
   @RolesAllowed(UserRole.HOST)
   public Response isUserBanned(final String ipAddress) {

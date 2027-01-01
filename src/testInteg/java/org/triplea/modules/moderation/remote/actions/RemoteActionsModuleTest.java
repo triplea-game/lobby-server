@@ -2,6 +2,7 @@ package org.triplea.modules.moderation.remote.actions;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.triplea.db.dao.api.key.PlayerApiKeyDaoWrapper;
 import org.triplea.db.dao.moderator.ModeratorAuditHistoryDao;
 import org.triplea.db.dao.moderator.ModeratorAuditHistoryDao.AuditAction;
 import org.triplea.db.dao.moderator.ModeratorAuditHistoryDao.AuditArgs;
@@ -38,6 +40,7 @@ class RemoteActionsModuleTest {
         RemoteActionsModule.builder()
             .userBanDao(userBanDao)
             .auditHistoryDao(auditHistoryDao)
+            .apiKeyDaoWrapper(mock(PlayerApiKeyDaoWrapper.class))
             .gameMessagingBus(gameMessagingBus)
             .build();
   }

@@ -1,6 +1,8 @@
 package org.triplea.lobby.server.controllers.lobby.moderation;
 
 import com.google.common.base.Preconditions;
+import com.google.common.base.Strings;
+import com.google.common.net.InetAddresses;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,9 +20,12 @@ import org.jdbi.v3.core.Jdbi;
 import org.triplea.db.dao.user.role.UserRole;
 import org.triplea.http.client.ServerPaths;
 import org.triplea.http.client.lobby.moderator.BanPlayerRequest;
+import org.triplea.http.client.lobby.moderator.PlayerSummary;
+import org.triplea.http.client.lobby.moderator.RecordInfractionRequest;
 import org.triplea.http.client.lobby.moderator.toolbox.banned.user.UserBanParams;
 import org.triplea.lobby.server.HttpController;
 import org.triplea.modules.chat.Chatters;
+import org.triplea.modules.moderation.ban.user.InfractionForumRecord;
 import org.triplea.modules.moderation.ban.user.UserBanService;
 import org.triplea.server.qualifier.GameConnections;
 import org.triplea.server.qualifier.PlayerConnections;
@@ -36,6 +41,7 @@ public class UserBanController extends HttpController {
 
   @Inject Jdbi jdbi;
   @Inject Chatters chatters;
+  @Inject InfractionForumRecord forumRecord;
 
   @Inject @PlayerConnections WebSocketMessagingBus chatMessagingBus;
 
@@ -51,6 +57,7 @@ public class UserBanController extends HttpController {
             .chatters(chatters)
             .chatMessagingBus(chatMessagingBus)
             .gameMessagingBus(gameMessagingBus)
+            .forumRecord(forumRecord)
             .build();
   }
 
@@ -90,5 +97,32 @@ public class UserBanController extends HttpController {
     Preconditions.checkArgument(banPlayerRequest.getBanMinutes() > 0);
     bannedUsersService.banUser(user(sc).getUserIdOrThrow(), banPlayerRequest);
     return Response.ok().build();
+  }
+
+  @POST
+  @Path(ServerPaths.FETCH_INFRACTIONS_PATH)
+  public PlayerSummary fetchInfractions(final String systemId) {
+    Preconditions.checkArgument(systemId != null);
+    return bannedUsersService.fetchInfractions(systemId);
+  }
+
+  /** Returns 409 if the moderator was shown outdated infractions of the player. */
+  @POST
+  @Path(ServerPaths.RECORD_INFRACTION_PATH)
+  public Response recordInfraction(
+      @Context final SecurityContext sc, final RecordInfractionRequest request) {
+    Preconditions.checkArgument(request != null);
+    Preconditions.checkArgument(
+        request.getPlayerChatId() != null
+            || (request.getUsername() != null
+                && request.getSystemId() != null
+                && InetAddresses.isInetAddress(Strings.nullToEmpty(request.getIp()))));
+    Preconditions.checkArgument(request.getLevel() != null);
+    Preconditions.checkArgument(!Strings.nullToEmpty(request.getReason()).isBlank());
+    Preconditions.checkArgument(
+        request.getReason().length() <= RecordInfractionRequest.MAX_REASON_LENGTH);
+    final boolean recorded =
+        bannedUsersService.recordInfraction(user(sc).getUserIdOrThrow(), request);
+    return Response.status(recorded ? Response.Status.OK : Response.Status.CONFLICT).build();
   }
 }
